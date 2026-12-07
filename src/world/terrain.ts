@@ -17,29 +17,17 @@ function field(x: number, z: number, size: number, seed: number) {
   return mix(mix(noise(gx, gz, seed), noise(gx + 1, gz, seed), tx), mix(noise(gx, gz + 1, seed), noise(gx + 1, gz + 1, seed), tx), tz);
 }
 
-export function pathHeight(x: number) {
+function naturalPathHeight(x: number) {
   if (x <= 2) return 0;
   return Math.max(0, Math.round(Math.sin(x * 0.17) * 1.45 + Math.cos(x * 0.06) * 1.1 - 0.35));
 }
 
-export function pathY(x: number) {
-  const ix = Math.floor(x);
-  const frac = x - ix;
-  const h0 = pathHeight(ix);
-  const h1 = pathHeight(ix + 1);
-  if (h1 > h0) {
-    const u = Math.max(0, Math.min(1, (frac - 0.14) / 0.62));
-    return h0 + (h1 - h0) * (1 - (1 - u) * (1 - u)) + Math.sin(u * Math.PI) * 0.42;
-  }
-  if (h1 < h0) {
-    const u = Math.max(0, Math.min(1, (frac - 0.50) / 0.34));
-    return h0 + (h1 - h0) * (u * u);
-  }
-  return h0;
-}
+// The ice corridor is always at one fixed elevation.
+export function pathHeight(_x: number) { return 0; }
+export function pathY(_x: number) { return 0; }
 
 export function terrainHeight(x: number, z: number) {
-  const path = pathHeight(x);
+  const path = naturalPathHeight(x);
   if (Math.abs(z) <= PATH_HALF_WIDTH) return path;
   const cut = Math.max(0, 1 - Math.hypot((x + 5) / 7, (z - 8) / 5));
   const spur = Math.max(0, 1 - Math.hypot((x - 8) / 8, (z + 6) / 5.5));
@@ -83,7 +71,7 @@ export function fillTerrain(anchor: number, place: Place) {
     const tint = .86 + field(x, z, 7, 68) * .18 + noise(x, z, 12) * .095;
     for (let level = exposed; level < h; level++) {
       const tile = level + 1 === h ? top : h - level > 3 || top === "stone" || top === "gravel" ? "stone" : "dirt";
-      place(tile, x, level + .5, z, 1, 1, 1, tint, level + 1 === h && Math.abs(z) <= PATH_HALF_WIDTH);
+      place(tile, x, level + .5, z, 1, 1, 1, tint, level >= -1 && Math.abs(z) <= PATH_HALF_WIDTH);
     }
     if (h < -1) place("water", x, -1.11, z, 1, .08, 1, tint);
     if (top !== "grass" || Math.abs(z) < 2) continue;
