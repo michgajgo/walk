@@ -40,7 +40,7 @@ function collision(path: Path, start: number, end: number) {
     const sy = pathY(t * SNEAK_SPEED);
     const dx = p.x - t * SNEAK_SPEED;
     // Lift creatures that enter the three-block corridor ahead of the walker.
-    if (p.y > -1.05 && Math.abs(p.y - sy) < 1.65 && dx >= -radius[path.kind] && dx <= APPROACH_DISTANCE && Math.abs(p.z) <= PATH_HALF_WIDTH + .5 + radius[path.kind] * .35) return t;
+    if (p.y >= sy - 1.05 && dx >= -radius[path.kind] && dx <= APPROACH_DISTANCE && Math.abs(p.z) <= PATH_HALF_WIDTH + .5 + radius[path.kind] * .35) return t;
   }
   return Infinity;
 }
