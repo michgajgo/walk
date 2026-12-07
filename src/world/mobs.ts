@@ -9,7 +9,7 @@ export const SNEAK_SPEED = 1.295;
 type MobKind = Exclude<Kind, 'steve' | 'traveler'>;
 type Point = { x: number; y: number; z: number };
 type Path = { id: string; kind: MobKind; ends?: number; starts?: number; sample: (t: number) => Point; hit: number; hostile?: boolean };
-const radius: Record<MobKind, number> = { chicken: .58, sheep: .78, pig: .78, horse: .92, zombie: .76, creeper: .72, spider: .98 };
+const radius: Record<MobKind, number> = { chicken: .58, sheep: .78, pig: .78, horse: .92, zombie: .76, creeper: .72, spider: .98, skeleton: .76 };
 
 
 function floor(x: number, z: number) { return Math.max(-1.03, terrainHeight(Math.round(x), Math.round(z))); }
@@ -72,12 +72,12 @@ export const NIGHT_WAVE = 10;
 export function nightWave(wave: number): Path[] {
   const start = wave * NIGHT_WAVE;
   if (start < 0 || worldClock(start * 1000).phase !== '밤') return [];
-  return (['zombie', 'creeper', 'spider'] as const).map((kind, i) => {
+  return (['zombie', 'creeper', 'spider', 'skeleton'] as const).map((kind, i) => {
     const begins = start + i * .83;
     const front = (wave + i) % 4 !== 0;
     let x = begins * SNEAK_SPEED + (front ? 9.2 + i : -5.4);
     let z = ((wave + i) % 2 ? -1 : 1) * (4.25 + i * 1.15);
-    const speed = [2.05, 2.22, 2.73][i], dt = .05, points: { x: number; z: number }[] = [];
+    const speed = [2.05, 2.22, 2.73, 2.14][i], dt = .05, points: { x: number; z: number }[] = [];
     for (let j = 0; j <= 240; j++) {
       points.push({ x, z });
       const dx = (begins + j * dt) * SNEAK_SPEED - x, length = Math.hypot(dx, z) || 1;
