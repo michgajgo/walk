@@ -18,6 +18,31 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Restore exact audio from the user's original Walk site
+        shell: bash
+        run: |
+          mkdir -p public/music
+          while read -r id expected; do
+            dest="public/music/$id.mp3"
+            if [ -f "$dest" ] && printf '%s  %s\n' "$expected" "$dest" | sha256sum -c --status; then
+              echo "Verified existing $id"
+              continue
+            fi
+            tmp="$(mktemp)"
+            if curl -fLsS --connect-timeout 8 --max-time 45 "https://zicizinnnam.baze.cloud/music/$id.mp3" -o "$tmp" && printf '%s  %s\n' "$expected" "$tmp" | sha256sum -c --status; then
+              mv "$tmp" "$dest"
+              echo "Verified and restored exact audio: $id"
+            else
+              rm -f "$tmp"
+              echo "::warning::Exact original audio unavailable: $id"
+            fi
+          done <<'TRACKS'
+          shuniji ee5a80cc176477e0936b7e3b2b6a3d6e74c77faeb2b881a9b5da324a5b2c3426
+          axolotl 93f52dab70ced1bbfba2b66c224e1a1e60c6b43511c77841280e165b9473d23d
+          dragon-fish 431e5d743ac3eada5b5726d3fc1636b2847d9f1eb15c5678c1cb00bad89a4fa1
+          in-this-shirt ef9d384868e14e730299034d02f1fb1fdb5fd8dcc8428e3b2da8c1e0dd9fde2d
+          TRACKS
+          node --input-type=module -e 'import fs from "node:fs"; fs.writeFileSync("public/music/available.json", JSON.stringify(fs.readdirSync("public/music").filter(f=>f.endsWith(".mp3")).map(f=>f.slice(0,-4))));'
       - name: Install and build original project
         run: |
           npm ci
