@@ -26,6 +26,8 @@ export default memo(function MusicDisc({ start }: { start: RefObject<(() => void
   const [index, setIndex] = useState(order[0]);
   const [playing, setPlaying] = useState(false), [error, setError] = useState(false);
   const [count, setCount] = useState(0), [notice, setNotice] = useState('');
+  const [hostedCount, setHostedCount] = useState<number | null>(null);
+  const hosted = useRef<Set<string> | null>(null);
   const audio = useRef<HTMLAudioElement>(null), touched = useRef(false), currentIndex = useRef(index);
   const input = useRef<HTMLInputElement>(null), urls = useRef<Record<string,string>>({});
   const track = tracks[index];
@@ -35,6 +37,11 @@ export default memo(function MusicDisc({ start }: { start: RefObject<(() => void
   }
   useEffect(() => {
     let alive = true;
+    fetch(`${import.meta.env.BASE_URL}music/available.json`, {cache:'no-store'}).then(r=>r.ok?r.json():Promise.reject()).then((ids:unknown)=> {
+      if (!alive || !Array.isArray(ids)) return;
+      hosted.current = new Set(ids.filter((id):id is string=>typeof id==='string'));
+      setHostedCount(hosted.current.size);
+    }).catch(()=>{});
     openMusicDB().then(db => {
       const tx = db.transaction('tracks','readonly');
       for (const t of tracks) {
@@ -71,7 +78,13 @@ export default memo(function MusicDisc({ start }: { start: RefObject<(() => void
   function play() {
     const player = audio.current;
     if (!player) return;
-    const id = tracks[currentIndex.current].id;
+    let id = tracks[currentIndex.current].id;
+    if (hosted.current && !hosted.current.has(id) && !urls.current[id]) {
+      const available = tracks.map((t,i)=>({t,i})).filter(({t})=>hosted.current!.has(t.id)||urls.current[t.id]);
+      if (!available.length) {setError(true);return;}
+      const pick = available[Math.floor(Math.random()*available.length)].i;
+      currentIndex.current = pick; setIndex(pick); id = tracks[pick].id;
+    }
     const path = urls.current[id] || `${import.meta.env.BASE_URL}music/${id}.mp3`;
     if (player.getAttribute('src') !== path) player.src = path;
     player.volume = .54;
@@ -97,9 +110,9 @@ export default memo(function MusicDisc({ start }: { start: RefObject<(() => void
       <span className="vinyl" />
     </button>
     <input ref={input} type="file" accept=".mp3,audio/mpeg" multiple hidden onChange={e => {void importFiles(e.currentTarget.files); e.currentTarget.value = '';}} />
-    <div style={{position:'absolute',left:12,top:12,zIndex:3,maxWidth:'46%'}}>
+    {hostedCount !== 4 && count !== 4 && <div style={{position:'absolute',left:12,top:12,zIndex:3,maxWidth:'46%'}}>
       <button type="button" onClick={() => input.current?.click()} style={{background:'#172016e8',color:'#eef0df',padding:'8px 11px',border:'1px solid #fff7e84a',borderRadius:5,fontSize:12}}>내 음원 추가 ({count}/4)</button>
       {notice && <p role="status" style={{fontSize:12,background:'#172016e8',padding:5}}>{notice}</p>}
-    </div>
+    </div>}
   </>;
 });
