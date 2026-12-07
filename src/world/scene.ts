@@ -31,9 +31,9 @@ export function mountWorld(host: HTMLDivElement, readFrame: ReadFrame) {
   const scene = new Scene();
   const sky = new Color();
   scene.background = sky;
-  const fog = new Fog(sky, 46, 82);
+  const fog = new Fog(sky, 46, 105);
   scene.fog = fog;
-  const camera = new OrthographicCamera(-14, 14, 11, -11, .1, 115);
+  const camera = new OrthographicCamera(-14, 14, 11, -11, .1, 150);
   const sunlight = new DirectionalLight();
   const ambient = new HemisphereLight();
   scene.add(sunlight, sunlight.target, ambient);
@@ -64,12 +64,12 @@ export function mountWorld(host: HTMLDivElement, readFrame: ReadFrame) {
       let count = 0;
       for (let i = 0; i < list.length; i += 7) {
         const x = list[i];
-        const age = (position - (x - ICE_LOOKAHEAD - .8)) / SPEED;
+        const age = (position - (x - ICE_LOOKAHEAD - 1.25)) / SPEED;
         const inTrail = x >= stepX - ICE_TRAIL;
         if (inTrail && (x <= ICE_LOOKAHEAD || age >= LIFT_DURATION || (reduced && x <= stepX + ICE_LOOKAHEAD))) continue;
         const lift = inTrail && !reduced ? liftAt(age) : { rise: 0, scale: 1 };
         transform.position.set(x, list[i + 1] + lift.rise, list[i + 2]);
-        transform.scale.setScalar(lift.scale);
+        transform.scale.set(list[i + 3], list[i + 4], list[i + 5]);
         transform.updateMatrix();
         mesh.setMatrixAt(count, transform.matrix);
         mesh.setColorAt(count++, color.setScalar(list[i + 6]));
@@ -101,7 +101,10 @@ export function mountWorld(host: HTMLDivElement, readFrame: ReadFrame) {
     laneMeshes.length = 0;
     const lists = new Map<Tile, number[]>(), laneLists = new Map<Tile, number[]>();
     fillTerrain(anchor, (tile, x, y, z, sx = 1, sy = 1, sz = 1, shade = 1, laneTop = false) => {
-      const target = laneTop ? laneLists : lists;
+      // Every block or decoration overlapping the flat three-wide corridor is cleared, including tall terrain and overhanging branches.
+      const overlapsLane = Math.abs(z) < PATH_HALF_WIDTH + .5 + sz / 2 - .001;
+      const obstructsLane = overlapsLane && y + sy / 2 >= -.001;
+      const target = laneTop || obstructsLane ? laneLists : lists;
       if (!target.has(tile)) target.set(tile, []);
       target.get(tile)!.push(x, y, z, sx, sy, sz, shade);
     });
