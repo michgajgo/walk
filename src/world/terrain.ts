@@ -1,6 +1,6 @@
 import { PATH_HALF_WIDTH } from "./lift";
 
-export type Tile = "grass" | "grassSide" | "dirt" | "stone" | "gravel" | "ice" | "water" | "sand" | "bark" | "rings" | "leaves" | "pine" | "grassBlade" | "yellow" | "red" | "snow" | "skin" | "face" | "hair" | "shirt" | "pants" | "shoe" | "zombie" | "zombieFace" | "white" | "chickenFace" | "wool" | "sheepFace" | "hoof" | "npcShirt" | "steel" | "pig" | "pigFace" | "horse" | "horseFace" | "creeper" | "creeperFace" | "spider" | "spiderFace";
+export type Tile = "grass" | "grassSide" | "dirt" | "stone" | "gravel" | "ice" | "water" | "sand" | "bark" | "rings" | "leaves" | "pine" | "grassBlade" | "yellow" | "red" | "snow" | "skin" | "face" | "hair" | "shirt" | "pants" | "shoe" | "zombie" | "zombieFace" | "white" | "chickenFace" | "wool" | "sheepFace" | "hoof" | "npcShirt" | "steel" | "pig" | "pigFace" | "horse" | "horseFace" | "creeper" | "creeperFace" | "spider" | "spiderFace" | "skeletonFace";
 
 export function noise(a: number, b: number, seed = 0) {
   let n = Math.imul(a | 0, 0x1b873593) ^ Math.imul(b | 0, 0x85ebca6b) ^ Math.imul(seed | 0, 0x9e3779b1);
