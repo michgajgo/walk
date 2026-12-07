@@ -1,0 +1,110 @@
+import { PATH_HALF_WIDTH } from "./lift";
+
+export type Tile = "grass" | "grassSide" | "dirt" | "stone" | "gravel" | "ice" | "water" | "sand" | "bark" | "rings" | "leaves" | "pine" | "grassBlade" | "yellow" | "red" | "snow" | "skin" | "face" | "hair" | "shirt" | "pants" | "shoe" | "zombie" | "zombieFace" | "white" | "chickenFace" | "wool" | "sheepFace" | "hoof" | "npcShirt" | "steel" | "pig" | "pigFace" | "horse" | "horseFace" | "creeper" | "creeperFace" | "spider" | "spiderFace";
+
+export function noise(a: number, b: number, seed = 0) {
+  let n = Math.imul(a | 0, 0x1b873593) ^ Math.imul(b | 0, 0x85ebca6b) ^ Math.imul(seed | 0, 0x9e3779b1);
+  n = Math.imul(n ^ (n >>> 16), 0x7feb352d);
+  n = Math.imul(n ^ (n >>> 15), 0x846ca68b);
+  return ((n ^ (n >>> 16)) >>> 0) / 4294967296;
+}
+
+const mix = (a: number, b: number, t: number) => a + (b - a) * t;
+function field(x: number, z: number, size: number, seed: number) {
+  const gx = Math.floor(x / size), gz = Math.floor(z / size);
+  let tx = x / size - gx, tz = z / size - gz;
+  tx *= tx * (3 - 2 * tx); tz *= tz * (3 - 2 * tz);
+  return mix(mix(noise(gx, gz, seed), noise(gx + 1, gz, seed), tx), mix(noise(gx, gz + 1, seed), noise(gx + 1, gz + 1, seed), tx), tz);
+}
+
+export function pathHeight(x: number) {
+  if (x <= 2) return 0;
+  return Math.max(0, Math.round(Math.sin(x * 0.17) * 1.45 + Math.cos(x * 0.06) * 1.1 - 0.35));
+}
+
+export function pathY(x: number) {
+  const ix = Math.floor(x);
+  const frac = x - ix;
+  const h0 = pathHeight(ix);
+  const h1 = pathHeight(ix + 1);
+  if (h1 > h0) {
+    const u = Math.max(0, Math.min(1, (frac - 0.14) / 0.62));
+    return h0 + (h1 - h0) * (1 - (1 - u) * (1 - u)) + Math.sin(u * Math.PI) * 0.42;
+  }
+  if (h1 < h0) {
+    const u = Math.max(0, Math.min(1, (frac - 0.50) / 0.34));
+    return h0 + (h1 - h0) * (u * u);
+  }
+  return h0;
+}
+
+export function terrainHeight(x: number, z: number) {
+  const path = pathHeight(x);
+  if (Math.abs(z) <= PATH_HALF_WIDTH) return path;
+  const cut = Math.max(0, 1 - Math.hypot((x + 5) / 7, (z - 8) / 5));
+  const spur = Math.max(0, 1 - Math.hypot((x - 8) / 8, (z + 6) / 5.5));
+  const hill = field(x, z, 11, 61) * 5.2 + field(x, z, 5, 13) * 1.7 - 3.0;
+  const edge = Math.min(1, Math.abs(z) / 4);
+  const raw = Math.floor((hill + spur * 5.2 - cut * 6.3) * edge + .78 + (z < 0 ? .46 : -.1));
+  const height = Math.round(path + (raw - path) * edge);
+  return z > 0 && z <= 3 ? Math.min(height, path + z - 1) : height;
+}
+
+export function surface(x: number, z: number, height: number): Tile {
+  if (height < -1) return "sand";
+  if (height === -1) return "sand";
+  const initialRock = Math.hypot((x - 8) / 7, (z + 3) / 4.2);
+  const ridges = field(x, z, 6, 76);
+  if ((height >= 2 && initialRock < .83) || (height >= 3 && ridges > .54)) return ridges < .46 ? "gravel" : "stone";
+  return "grass";
+}
+
+type Place = (tile: Tile, x: number, y: number, z: number, sx?: number, sy?: number, sz?: number, tone?: number, laneTop?: boolean) => void;
+const trees = [[-10, -4, 1], [-3, -6, 0], [3, -9, 0], [12, -9, 1], [18, -6, 0], [15, 8, 0], [1, 11, 1], [-12, 10, 0], [18, 13, 1], [-17, -2, 0]];
+
+function tree(place: Place, x: number, y: number, z: number, spruce: boolean) {
+  const h = spruce ? 5 + Math.floor(noise(x, z, 53) * 2) : 3 + Math.floor(noise(x, z, 53) * 2);
+  for (let i = 0; i < h; i++) place("bark", x, y + i + .5, z, .78, 1, .78, .91);
+  const tile = spruce ? "pine" : "leaves";
+  for (let level = spruce ? 2 : h - 1; level <= h + 1; level++) {
+    const radius = spruce ? (level === h + 1 ? 0 : level < h - 1 && level % 2 === 0 ? 2 : 1) : level <= h ? 2 : 1;
+    for (let dx = -radius; dx <= radius; dx++) for (let dz = -radius; dz <= radius; dz++) {
+      if (!dx && !dz && level < h) continue;
+      if (radius && Math.abs(dx) === radius && Math.abs(dz) === radius && (level !== h || noise(x + dx, z + dz, level) < .75)) continue;
+      place(tile, x + dx, y + level + .5, z + dz, 1, 1, 1, .78 + noise(x + dx, z + dz, level + 5) * .23);
+    }
+  }
+}
+
+export function fillTerrain(anchor: number, place: Place) {
+  for (let x = anchor - 48; x <= anchor + 52; x++) for (let z = -38; z <= 38; z++) {
+    const h = terrainHeight(x, z), top = surface(x, z, h);
+    const exposed = Math.min(h - 1, terrainHeight(x - 1, z), terrainHeight(x + 1, z), terrainHeight(x, z - 1), terrainHeight(x, z + 1));
+    const tint = .86 + field(x, z, 7, 68) * .18 + noise(x, z, 12) * .095;
+    for (let level = exposed; level < h; level++) {
+      const tile = level + 1 === h ? top : h - level > 3 || top === "stone" || top === "gravel" ? "stone" : "dirt";
+      place(tile, x, level + .5, z, 1, 1, 1, tint, level + 1 === h && Math.abs(z) <= PATH_HALF_WIDTH);
+    }
+    if (h < -1) place("water", x, -1.11, z, 1, .08, 1, tint);
+    if (top !== "grass" || Math.abs(z) < 2) continue;
+
+    const fixed = trees.find(([tx, tz]) => x === tx && z === tz);
+    if (fixed || ((x < -19 || x > 21 || Math.abs(z) >= 13) && (z < -3 || z >= 8) && noise(x, z, 4) > .994)) {
+      tree(place, x, h, z, fixed ? Boolean(fixed[2]) : noise(x, z, 49) > .65);
+    } else {
+      const plant = noise(x, z, 42);
+      if (plant > .78) {
+        const lx = x + (noise(x, z, 92) - .5) * .48, lz = z + (noise(x, z, 64) - .5) * .48;
+        const size = .27 + noise(x, z, 62) * .34;
+        if (plant > .976) {
+          place("grassBlade", lx, h + size * .36, lz, .08, size * .72, .08, .82);
+          place(plant > .989 ? "red" : "yellow", lx, h + size * .77, lz, .21, .14, .21);
+        } else {
+          place("grassBlade", lx - .12, h + size * .39, lz + .06, .08, size * .78, .12, tint);
+          place("grassBlade", lx + .03, h + size * .5, lz - .05, .09, size, .12, tint);
+          if (plant > .86) place("grassBlade", lx + .17, h + size * .33, lz + .02, .08, size * .66, .13, tint);
+        }
+      }
+    }
+  }
+}
