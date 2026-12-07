@@ -1,13 +1,11 @@
-name: Deploy study timer to GitHub Pages
+name: Deploy Walk to GitHub Pages
 on:
   push:
     branches: [main]
     paths:
-      - 'src/**'
-      - 'package.json'
-      - 'package-lock.json'
-      - 'index.html'
-      - 'public/**'
+      - 'walk-source.zip'
+      - '*.mp3'
+      - '.github/workflows/pages.yml'
   workflow_dispatch:
 permissions:
   contents: read
@@ -21,17 +19,32 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Extract original project and optional music
+        shell: bash
+        run: |
+          test -f walk-source.zip || { echo 'Upload walk-source.zip to the repository root first.'; exit 1; }
+          mkdir -p project
+          unzip -q walk-source.zip -d project
+          mkdir -p project/public/music
+          if [ -f 'Dragon Fish.mp3' ]; then cp 'Dragon Fish.mp3' project/public/music/dragon-fish.mp3; fi
+          if [ -f 'Shuniji.mp3' ]; then cp 'Shuniji.mp3' project/public/music/shuniji.mp3; fi
+          if [ -f 'Axolotl.mp3' ]; then cp 'Axolotl.mp3' project/public/music/axolotl.mp3; fi
+          if [ -f 'the irrepressibles - in this shirt (instrumental + slowed).mp3' ]; then cp 'the irrepressibles - in this shirt (instrumental + slowed).mp3' project/public/music/in-this-shirt.mp3; fi
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
           cache: npm
+          cache-dependency-path: project/package-lock.json
       - uses: actions/configure-pages@v5
-      - run: npm ci
-      - run: npx tsc -p tsconfig.app.json
-      - run: npx vite build --base="/${GITHUB_REPOSITORY#*/}/"
+      - name: Install and build
+        working-directory: project
+        run: |
+          npm ci
+          npx tsc -p tsconfig.app.json
+          npx vite build --base=/walk/
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: dist
+          path: project/dist
   deploy:
     needs: build
     runs-on: ubuntu-latest
