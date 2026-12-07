@@ -13,7 +13,7 @@ const colors: Record<Tile, [number, number, number, number]> = {
   white: [225, 222, 207, 17], chickenFace: [235, 231, 212, 15], wool: [222, 217, 195, 21],
   sheepFace: [163, 141, 117, 19], hoof: [91, 77, 64, 14], npcShirt: [186, 81, 44, 24], steel: [126, 179, 166, 25],
   pig: [222, 142, 145, 22], pigFace: [225, 147, 151, 20], horse: [142, 93, 56, 32], horseFace: [147, 99, 65, 28],
-  creeper: [95, 154, 59, 62], creeperFace: [99, 155, 64, 60], spider: [57, 46, 43, 39], spiderFace: [63, 51, 47, 34],
+  creeper: [95, 154, 59, 62], creeperFace: [99, 155, 64, 60], spider: [57, 46, 43, 39], spiderFace: [63, 51, 47, 34], skeletonFace: [214, 213, 200, 15],
 };
 
 export function worldTiles() {
@@ -81,6 +81,11 @@ export function worldTiles() {
         const nose = py >= 8 && py <= 11 && px >= 6 && px <= 9;
         const mouth = py >= 10 && py <= 13 && ((px >= 4 && px <= 5) || (px >= 10 && px <= 11));
         if (eye || nose || mouth) color = "#161d14";
+      }
+      if (tile === "skeletonFace") {
+        if (py >= 6 && py <= 9 && ((px >= 2 && px <= 5) || (px >= 10 && px <= 13))) color = "#30312c";
+        if (py >= 10 && py <= 11 && px >= 7 && px <= 8) color = "#41423b";
+        if (py === 13 && px >= 4 && px <= 11 && px % 2 === 0) color = "#55564d";
       }
       if (tile === "spiderFace") {
         if (py >= 6 && py <= 8 && ((px >= 3 && px <= 5) || (px >= 10 && px <= 12))) color = "#ee3e36";
