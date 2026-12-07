@@ -3,7 +3,7 @@ import { type Tile } from "./terrain";
 import { APPROACH_DISTANCE } from "./lift";
 import type { WorldTiles } from "./tiles";
 
-export type Kind = "steve" | "zombie" | "traveler" | "chicken" | "sheep" | "pig" | "horse" | "creeper" | "spider";
+export type Kind = "steve" | "zombie" | "traveler" | "chicken" | "sheep" | "pig" | "horse" | "creeper" | "spider" | "skeleton";
 const shadowGeometry = new PlaneGeometry(1, 1);
 const shadowMaterial = new MeshBasicMaterial({ color: 0x172018, transparent: true, opacity: .24, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
 
@@ -66,6 +66,23 @@ export function actor(tiles: WorldTiles, kind: Kind) {
     const tail = box(body, "hoof", -.91, .97, 0, .19, .98, .22); tail.rotation.z = -.34;
     for (const x of [-.65, .2]) for (const z of [-.23,.23]) {
       const leg = pivot(x, 1.09, z); legs.push(leg); box(leg, "horse", 0, -.48, 0, .19, .96, .165); box(leg, "hoof", .026, -1, 0, .22, .18, .18);
+    }
+  } else if (kind === "skeleton") {
+    box(body, ["skeletonFace","white","white","white","white","white"], 0, 1.96, 0, .55,.55,.55);
+    box(body, "white", 0, 1.3, 0, .18,.64,.17);
+    box(body, "white", 0, .98, 0, .24,.16,.43);
+    for (const y of [1.19,1.34,1.49]) {
+      box(body,"white",.035,y,0,.27,.08,.46);
+      for (const side of [-1,1]) box(body,"white",-.065,y,side*.20,.10,.09,.10);
+    }
+    for (const z of [-.15,.15]) {
+      const leg = pivot(0,.94,z); legs.push(leg);
+      box(leg,"white",0,-.45,0,.13,.90,.13);
+      box(leg,"white",.04,-.88,0,.22,.12,.15);
+    }
+    for (const z of [-.33,.33]) {
+      const arm = pivot(0,1.57,z); arms.push(arm);
+      box(arm,"white",0,-.34,0,.13,.68,.13);
     }
   } else if (kind === "creeper") {
     box(body, "creeper", 0, .86, 0, .34, 1.08, .52);
