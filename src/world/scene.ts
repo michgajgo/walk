@@ -3,7 +3,7 @@ import {
   InstancedMesh, LineBasicMaterial, LineSegments, Object3D, OrthographicCamera,
   Scene, WebGLRenderer,
 } from "three";
-import { actor, routeObjects } from "./actors";
+import { actor } from "./actors";
 import { worldClock } from "./clock";
 import { SNEAK_SPEED, mobField } from "./mobs";
 import { ICE_LOOKAHEAD, ICE_TRAIL, PATH_HALF_WIDTH, LIFT_DURATION, liftAt } from "./lift";
@@ -44,16 +44,14 @@ export function mountWorld(host: HTMLDivElement, readFrame: ReadFrame) {
   scene.add(hero.root, wildlife);
   const updateMobs = mobField(wildlife, tiles);
 
-  const terrain = new Group(), encounters = new Group(), lane = new Group();
-  scene.add(terrain, encounters, lane);
+  const terrain = new Group(), lane = new Group();
+  scene.add(terrain, lane);
   const icePath = new InstancedMesh(tiles.block("ice"), tiles.material, (ICE_TRAIL + ICE_LOOKAHEAD + 1) * (2 * PATH_HALF_WIDTH + 1));
   icePath.frustumCulled = false;
   scene.add(icePath);
   const transform = new Object3D(), color = new Color();
   let terrainAnchor = -Infinity;
-  let segmentAnchor = -Infinity;
   let iceStep = -Infinity;
-  let objects: ReturnType<typeof routeObjects> = [];
   const laneMeshes: { mesh: InstancedMesh; list: number[] }[] = [];
 
   function updateLane(position: number, stepX: number, reduced: boolean) {
@@ -164,25 +162,7 @@ export function mountWorld(host: HTMLDivElement, readFrame: ReadFrame) {
     const anchor = Math.floor(focus / 16) * 16;
     if (anchor !== terrainAnchor) { terrainAnchor = anchor; loadTerrain(anchor); }
     updateLane(focus, stepX, reduced);
-    const segment = Math.floor(position / 56);
-    if (segment !== segmentAnchor) {
-      segmentAnchor = segment;
-      encounters.clear();
-      objects = [segment - 1, segment, segment + 1].filter((id) => id >= 0).flatMap((id) => routeObjects(tiles, id, pathHeight));
-      encounters.add(...objects.map(({ root }) => root));
-    }
-
     updateMobs(t, running, reduced);
-    for (const { root, entity, x, trigger } of objects) {
-      const age = (position - trigger) / SPEED;
-      const lift = liftAt(age);
-      root.visible = Math.abs(x - position) < 48 && lift.visible && (!reduced || age < 0);
-      if (root.visible) {
-        entity.root.position.set(0, lift.rise, 0);
-        entity.root.scale.setScalar(lift.scale);
-        entity.pose(t * 6.4 + x, false);
-      }
-    }
 
     const sy = pathY(focus);
     hero.root.position.set(focus, sy, 0);
