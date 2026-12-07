@@ -1,17 +1,18 @@
 # walk · 그저 직진
 
-마인크래프트 스타일의 3D 공부 타이머.
+마인크래프트 스타일의 공부 타이머입니다.
 
-현재 부분 업로드 상태입니다. 전체 프로젝트 소스가 추가되어야 실행할 수 있습니다.
+## 현재 상태
+자동 빌드 설정은 준비되었습니다. 원본 수정 소스 ZIP과 음악 파일 업로드가 필요합니다.
 
-- 타이머는 직진 여부와 독립적으로 진행되며, 새 접속 시 초기화됩니다.
-- 얼음길의 너비는 3칸이며, 앞쪽 블록과 몹은 위로 떠오릅니다.
+## 한 번에 업로드
+저장소 루트에 `walk-source.zip`을 압축 해제하지 않고 업로드하세요. 공개 사용 권한이 있는 경우 다음 원본 음악 파일도 함께 올릴 수 있습니다.
 
-## 배포
-1. 배포용 프로젝트 ZIP을 풀고 전체 소스를 저장소 루트에 업로드합니다.
-2. Settings → Pages → Source에서 GitHub Actions를 선택합니다.
-3. Actions에서 배포 워크플로를 실행합니다.
+- Dragon Fish.mp3
+- Shuniji.mp3
+- Axolotl.mp3
+- the irrepressibles - in this shirt (instrumental + slowed).mp3
 
-예정 URL: https://michgajgo.github.io/walk/
+Settings → Pages → Source에서 GitHub Actions를 선택하면 업로드 커밋 또는 Actions의 수동 실행으로 빌드할 수 있습니다. 음악 파일은 빌드할 때 자동으로 올바른 경로에 복사됩니다. GitHub Pages는 BAZE Worker/D1 서버를 실행하지 않습니다.
 
-GitHub Pages는 BAZE Worker/D1 서버를 실행하지 않습니다. 음악과 이미지의 공개 배포 권한을 확인하세요.
+배포 성공 후 주소: https://michgajgo.github.io/walk/
