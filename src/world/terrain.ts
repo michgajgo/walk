@@ -67,13 +67,17 @@ function tree(place: Place, x: number, y: number, z: number, spruce: boolean) {
 export function fillTerrain(anchor: number, place: Place) {
   for (let x = anchor - 48; x <= anchor + 52; x++) for (let z = -38; z <= 38; z++) {
     const h = terrainHeight(x, z), top = surface(x, z, h);
-    const exposed = Math.min(h - 1, terrainHeight(x - 1, z), terrainHeight(x + 1, z), terrainHeight(x, z - 1), terrainHeight(x, z + 1));
+    const inCorridor = Math.abs(z) <= PATH_HALF_WIDTH;
+    const atWall = Math.abs(z) === PATH_HALF_WIDTH + 1;
+    // Terrain beside the cut must be solid down to the ice foundation, even if the original neighboring terrain was higher.
+    const exposed = Math.min(h - 1, terrainHeight(x - 1, z), terrainHeight(x + 1, z), terrainHeight(x, z - 1), terrainHeight(x, z + 1), inCorridor || atWall ? -3 : h - 1);
     const tint = .86 + field(x, z, 7, 68) * .18 + noise(x, z, 12) * .095;
     for (let level = exposed; level < h; level++) {
       const tile = level + 1 === h ? top : h - level > 3 || top === "stone" || top === "gravel" ? "stone" : "dirt";
       place(tile, x, level + .5, z, 1, 1, 1, tint, level >= -1 && Math.abs(z) <= PATH_HALF_WIDTH);
     }
-    if (h < -1) place("water", x, -1.11, z, 1, .08, 1, tint);
+    if (inCorridor && h < -1) for (let level = h; level < -1; level++) place("stone", x, level + .5, z, 1, 1, 1, tint);
+    if (h < -1 && !inCorridor) place("water", x, -1.11, z, 1, .08, 1, tint);
     if (top !== "grass" || Math.abs(z) < 2) continue;
 
     const fixed = trees.find(([tx, tz]) => x === tx && z === tz);
