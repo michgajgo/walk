@@ -31,8 +31,14 @@
       declared family never loads, so the token must name a face this page actually links.
     -->
   </head>
-  <body>
-    <div id="root"></div>
+  <body style="margin:0;background:#161b16">
+    <div id="root"><main style="min-height:100vh;display:grid;place-content:center;text-align:center;background:#161b16;color:#eef0df;font:16px system-ui,sans-serif"><h1>그저 직진</h1><p id="boot-status">공부 월드를 불러오는 중…</p><button onclick="location.reload()" style="padding:10px;border:1px solid #84947a;color:inherit;background:#293622;border-radius:5px">다시 불러오기</button></main></div>
+    <script>
+      window.addEventListener('error', function () {
+        var status = document.getElementById('boot-status');
+        if (status) status.textContent = '앱을 불러오지 못했습니다. 새로고침해 주세요.';
+      }, true);
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
