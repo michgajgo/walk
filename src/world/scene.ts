@@ -153,6 +153,11 @@ export function mountWorld(host: HTMLDivElement, readFrame: ReadFrame) {
   rain.frustumCulled = false;
   rain.visible = false;
   scene.add(rain);
+  const boltGeometry = new BufferGeometry();
+  const boltPoints = new Float32Array(7*6);
+  boltGeometry.setAttribute('position',new BufferAttribute(boltPoints,3));
+  const boltMaterial = new LineBasicMaterial({color:0xe2e6ff,transparent:true,opacity:0,depthWrite:false});
+  const bolt = new LineSegments(boltGeometry,boltMaterial);bolt.frustumCulled=false;bolt.visible=false;scene.add(bolt);
 
   let aspect = 1, frameId = 0, lastElapsed = -1, wasRunning = false, dirty = true, disposed = false;
   const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
@@ -227,6 +232,16 @@ export function mountWorld(host: HTMLDivElement, readFrame: ReadFrame) {
     sunlight.position.set(focus - 10 * Math.cos(world.angle), 10 + Math.max(0, elevation) * 10, 12);
     sunlight.target.position.set(focus, 0, 0);
 
+    bolt.visible=conditions.kind==='thunder'&&conditions.lightning>.05&&!reduced;
+    if(bolt.visible){
+      const event=Math.floor((elapsed%337000)/8200);
+      let bx=focus+10+noise(event,3,901)*6, by=18, bz=-8-noise(event,8,901)*6;
+      for(let i=0;i<7;i++){
+        const nx=bx+(noise(event,i,902)-.5)*2.6,ny=by-2.5,nz=bz+(noise(event,i,903)-.5)*1.1;
+        boltPoints.set([bx,by,bz,nx,ny,nz],i*6);bx=nx;by=ny;bz=nz;
+      }
+      boltGeometry.attributes.position.needsUpdate=true;boltMaterial.opacity=conditions.lightning*.66;
+    }
     rain.visible = weather > .01 && !reduced;
     if (rain.visible) {
       const snow=conditions.kind==='snow';
@@ -267,7 +282,7 @@ export function mountWorld(host: HTMLDivElement, readFrame: ReadFrame) {
     for (const cell of terrain.children) (cell as InstancedMesh).dispose();
     icePath.dispose();
     for (const { mesh } of laneMeshes) mesh.dispose();
-    portal.dispose(); tiles.dispose(); rainGeometry.dispose(); rainMaterial.dispose();
+    portal.dispose(); boltGeometry.dispose(); boltMaterial.dispose(); tiles.dispose(); rainGeometry.dispose(); rainMaterial.dispose();
     renderer.dispose();
     renderer.domElement.remove();
   };
