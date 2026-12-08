@@ -93,7 +93,7 @@ jobs:
             console.log('PASS: cave entry and exit, biome transition, mining and mob encounter');
             for(const [ms,region] of [[430000,'ocean'],[500000,'nether'],[570000,'end'],[620000,'forest']]){
               await page.evaluate(t=>{window.__walkTestNow=t;},started+ms);
-              const selector='.world-canvas[data-biome="'+region+'"][data-hero-height="0"][data-ice-width="3"][data-ice-ready="true"][data-ice-continuous="true"]';
+              const selector='.world-canvas[data-biome="'+region+'"][data-hero-height="0"][data-ice-width="3"][data-ice-ready="true"][data-ice-continuous="true"][data-lift-ice-sync="true"]';
               await page.locator(selector).waitFor({timeout:30000});
               for(let offset=1000;offset<=3000;offset+=1000){
                 await page.evaluate(t=>{window.__walkTestNow=t;},started+ms+offset);
@@ -102,6 +102,20 @@ jobs:
               }
               console.log('PASS: continuous three-wide ice and fixed player elevation in '+region);
             }
+            const state = async (ms,selector) => {
+              await page.evaluate(t=>{window.__walkTestNow=t;},started+ms);
+              await page.locator('.world-canvas'+selector).waitFor({timeout:30000});
+            };
+            await state(65000,'[data-weather="rain"]');
+            await state(90000,'[data-weather="thunder"]');
+            await state(225000,'[data-weather="snow"]');
+            await state(470000,'[data-portal="nether"][data-portal-phase="approach"]');
+            await state(476000,'[data-portal="nether"][data-portal-phase="crossing"]');
+            await state(480000,'[data-biome="nether"][data-portal-phase="exit"][data-weather="clear"]');
+            await state(539000,'[data-portal="end"][data-portal-phase="approach"]');
+            await state(544000,'[data-portal="end"][data-portal-phase="crossing"]');
+            await state(550000,'[data-biome="end"][data-portal-phase="exit"][data-weather="clear"]');
+            console.log('PASS: rain, thunder, snow, Nether and End portal traversal and synchronized ice frontier');
             console.log('PASS: worker absent before minute one, chops, builds, leaves and returns next minute');
           } finally { await browser.close(); }
           JS
