@@ -4,6 +4,9 @@ export const LIFT_DISTANCE = 42;
 export const APPROACH_DISTANCE = 4.5;
 export const PATH_HALF_WIDTH = 1;
 export const ICE_LOOKAHEAD = 3;
+export const ICE_TRIGGER_LEAD = 1.25;
+// The lift trigger and ice frontier use the same threshold, on the same rendered frame.
+export function iceStepAt(position:number) { return Math.floor(position + ICE_TRIGGER_LEAD); }
 export const ICE_TRAIL = 48;
 const clamp = (n: number) => Math.max(0, Math.min(1, n));
 export function liftAt(age: number) {
