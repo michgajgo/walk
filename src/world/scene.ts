@@ -10,6 +10,7 @@ import { ICE_LOOKAHEAD, ICE_TRAIL, PATH_HALF_WIDTH, LIFT_DURATION, liftAt } from
 import { fillTerrain, noise, pathHeight, pathY, type Tile } from "./terrain";
 import { worldTiles } from "./tiles";
 import { workerField } from "./workers";
+import { biomeAt, caveAt } from "./biomes";
 
 export type ReadFrame = () => { elapsed: number; running: boolean };
 
@@ -105,7 +106,8 @@ export function mountWorld(host: HTMLDivElement, readFrame: ReadFrame) {
     fillTerrain(anchor, (tile, x, y, z, sx = 1, sy = 1, sz = 1, shade = 1, laneTop = false) => {
       // Every block or decoration overlapping the flat three-wide corridor is cleared, including tall terrain and overhanging branches.
       const overlapsLane = Math.abs(z) < PATH_HALF_WIDTH + .5 + sz / 2 - .001;
-      const obstructsLane = overlapsLane && y + sy / 2 >= -.001;
+      const caveRoof = caveAt(x) > 0 && y - sy / 2 >= 3.5 && tile === "stone";
+      const obstructsLane = overlapsLane && y + sy / 2 >= -.001 && !caveRoof;
       const target = laneTop || obstructsLane ? laneLists : lists;
       if (!target.has(tile)) target.set(tile, []);
       target.get(tile)!.push(x, y, z, sx, sy, sz, shade);
@@ -172,24 +174,28 @@ export function mountWorld(host: HTMLDivElement, readFrame: ReadFrame) {
     const sy = pathY(focus);
     hero.root.position.set(focus, sy, 0);
     hero.pose(t * 5.0, running && !reduced);
+    const cave = caveAt(focus), biome = biomeAt(focus);
+    host.dataset.biome = biome;
+    host.dataset.cave = cave > .5 ? "inside" : "outside";
     const targetX = focus + (aspect < 1.15 ? 2.1 : 3.8);
-    camera.position.set(targetX - 15.5, 22.0 + sy * .55, 22.0);
+    camera.position.set(targetX - 15.5, 22.0 - cave * 9 + sy * .55, 22.0);
     camera.lookAt(targetX, 1.05 + sy * .7, -.15);
 
     const world = worldClock(elapsed);
     const elevation = Math.sin(world.angle);
     const daytime = smooth((elevation + .15) / .53);
     const golden = (1 - smooth(Math.abs(elevation) / .46)) * .89;
-    const weather = world.rain;
+    const weather = biome === "desert" || biome === "badlands" ? 0 : world.rain * (1-cave);
     sky.copy(nightSky).lerp(daySky, daytime).lerp(sunsetSky, golden * .72).lerp(stormSky, weather * .57);
+    sky.lerp(color.set(0x34383b),cave*.84);
     fog.color.copy(sky);
     fog.near = 46 - 16 * weather;
     fog.far = 82 - 22 * weather;
     ambient.color.copy(sky).lerp(color.set(0xcbd9f8), .31);
     ambient.groundColor.copy(soilNight).lerp(soilDay, daytime);
-    ambient.intensity = (.72 + daytime * 1.31) * (1 - weather * .28);
+    ambient.intensity = (.72 + daytime * 1.31) * (1 - weather * .28) * (1-cave*.42);
     sunlight.color.copy(moonColor).lerp(sunWhite, daytime).lerp(sunWarm, golden * .79);
-    sunlight.intensity = (.36 + daytime * 2.18) * (1 - weather * .68);
+    sunlight.intensity = (.36 + daytime * 2.18) * (1 - weather * .68) * (1-cave*.78);
     sunlight.position.set(focus - 10 * Math.cos(world.angle), 10 + Math.max(0, elevation) * 10, 12);
     sunlight.target.position.set(focus, 0, 0);
 
