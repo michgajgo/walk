@@ -49,8 +49,9 @@
 .song strong { font-size: .79rem; font-weight: 750; }
 .song small { font-size: .66rem; color: #d1d9c9; }
 .vinyl { display: grid; place-items: center; flex: none; width: 40px; aspect-ratio: 1; border-radius: 50%; border: 1px solid #4c4c47; overflow: hidden; background: repeating-radial-gradient(circle, #171817 0 1.1px, #2b2d2a 1.3px 1.8px, #171817 2.3px 3px); position: relative; animation: spin-disc 5s linear infinite paused; }
-.vinyl img { width: 66%; height: 66%; object-fit: cover; border-radius: 50%; }
-.vinyl::after { content: ''; position: absolute; inset: 46%; background: #181916; border-radius: 50%; box-shadow: 0 0 0 .5px #ffffff77; }
+.vinyl img { width: 82%; height: 82%; object-fit: cover; border-radius: 50%; box-shadow: 0 0 0 1px #ffffff30; user-select:none; }
+.vinyl::before { content:''; position:absolute; inset:2px; border:1px solid #ffffff26; border-radius:50%; pointer-events:none; }
+.vinyl::after { content: ''; position: absolute; inset: 45%; background: #181916; border-radius: 50%; box-shadow: 0 0 0 .5px #ffffff77; }
 .disc-player[data-playing=true] .vinyl { animation-play-state: running; }
 @keyframes spin-disc { to { transform: rotate(1turn); } }
 @media (prefers-reduced-motion: reduce) { .vinyl { animation: none; } }
