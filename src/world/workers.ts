@@ -24,6 +24,7 @@ export function workerField(group:Group,tiles:WorldTiles) {
   let current=0, location=workerSite(1);
   let task: 'wood'|'mine'|'animal'|'monster' = 'wood';
   let target: ReturnType<typeof actor> | undefined;
+  let platformY: number | null = null;
   const logs:Mesh[] = [], leaves:Mesh[] = [], placed:Mesh[] = [], particles:Mesh[] = [];
   function block(tile:Tile,x:number,y:number,z:number,sx=1,sy=1,sz=1) {
     const mesh = new Mesh(tiles.block(tile),tiles.material);
@@ -37,6 +38,15 @@ export function workerField(group:Group,tiles:WorldTiles) {
     task=minute%4===1 && biome!=='desert' && biome!=='badlands'?'wood':minute%4===3?'animal':minute%4===0?'monster':'mine';
     if(caveAt(location.x)>.1 && location.z<0){ location.z=Math.max(4,-location.z); location.y=terrainHeight(location.x,location.z); }
     target=undefined;
+    platformY=null;
+    if (biome==='ocean'||biome==='end'||(biome==='nether'&&location.y<0)) {
+      location.z = location.z < 0 ? -5 : 5;
+      platformY = biome==='ocean'?0:Math.max(0,terrainHeight(location.x,location.z));
+      location.y=platformY;
+      task='mine';
+      const deck:Tile=biome==='ocean'?'planks':biome==='nether'?'basalt':'endStone';
+      for(let dx=-4;dx<=6;dx++)for(let dz=-1;dz<=1;dz++)block(deck,location.x+dx,platformY-.5,location.z+dz);
+    }
     const {x,y,z}=location;
     if(task==='animal'||task==='monster') {
       const kinds: Kind[]=task==='animal'?['pig','sheep','chicken']:['zombie','skeleton','creeper'];
@@ -57,11 +67,12 @@ export function workerField(group:Group,tiles:WorldTiles) {
     }
     for(let i=0;i<3;i++){
       const bx=x+2+i%2,bz=z;
-      placed.push(block(task==='wood'?'planks':'stone',bx,terrainHeight(bx,bz)+.5+(i===2?1:0),bz));
+      placed.push(block(task==='wood'?'planks':'stone',bx,(platformY??terrainHeight(bx,bz))+.5+(i===2?1:0),bz));
       particles.push(block(task==='wood'?'rings':'ironOre',x,y+1,z,.25,.25,.25));
     }
   }
   function floor(x:number,z:number) {
+    if(platformY!==null)return platformY;
     const i=Math.floor(x);return mix(terrainHeight(i,z),terrainHeight(i+1,z),x-i);
   }
   return function updateWorker(t:number,reduced:boolean) {
