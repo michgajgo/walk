@@ -95,6 +95,14 @@ export function mountWorld(host: HTMLDivElement, readFrame: ReadFrame) {
     icePath.count = idx;
     host.dataset.iceBlocks = String(idx);
     host.dataset.iceWidth = String(2 * PATH_HALF_WIDTH + 1);
+    let continuous = true;
+    const width = 2 * PATH_HALF_WIDTH + 1;
+    for (let x=stepX-1;x<=stepX+ICE_LOOKAHEAD;x++) for(let z=-PATH_HALF_WIDTH;z<=PATH_HALF_WIDTH;z++) {
+      icePath.getMatrixAt((x-stepX+ICE_TRAIL)*width+z+PATH_HALF_WIDTH,transform.matrix);
+      const e=transform.matrix.elements;
+      continuous = continuous && Math.abs(e[12]-x)<.001 && Math.abs(e[14]-z)<.001 && Math.abs(e[13]+.495)<.001 && e[0]>=1 && e[10]>=1;
+    }
+    host.dataset.iceContinuous = String(continuous);
     icePath.instanceMatrix.needsUpdate = true;
   }
 
