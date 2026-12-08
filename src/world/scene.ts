@@ -5,7 +5,8 @@ import {
 } from "three";
 import { actor } from "./actors";
 import { worldClock, weatherAt } from "./clock";
-import { portalField } from "./portals";
+import { portalField, portalAt } from "./portals";
+import { dimensionField } from "./dimensionMobs";
 import { SNEAK_SPEED, mobField } from "./mobs";
 import { ICE_LOOKAHEAD, ICE_TRAIL, PATH_HALF_WIDTH, LIFT_DURATION, ICE_TRIGGER_LEAD, iceStepAt, liftAt } from "./lift";
 import { fillTerrain, noise, pathHeight, pathY, type Tile } from "./terrain";
@@ -48,6 +49,8 @@ export function mountWorld(host: HTMLDivElement, readFrame: ReadFrame) {
   const wildlife = new Group();
   scene.add(hero.root, wildlife);
   const updateMobs = mobField(wildlife, tiles);
+  const dimensionMobs = new Group(); scene.add(dimensionMobs);
+  const updateDimensionMobs = dimensionField(dimensionMobs,tiles,host);
   const workers = new Group();
   scene.add(workers);
   const updateWorker = workerField(workers, tiles);
@@ -188,6 +191,7 @@ export function mountWorld(host: HTMLDivElement, readFrame: ReadFrame) {
     updateLane(focus, stepX, reduced);
     portal.update(focus,t,reduced);
     updateMobs(t, running, reduced);
+    updateDimensionMobs(focus,t,reduced);
     host.dataset.workerPhase = updateWorker(t,reduced);
 
     const sy = pathY(focus);
@@ -203,7 +207,14 @@ export function mountWorld(host: HTMLDivElement, readFrame: ReadFrame) {
     host.dataset.cave = cave > .5 ? "inside" : "outside";
     const targetX = focus + (aspect < 1.15 ? 2.1 : 3.8);
     camera.position.set(targetX - 15.5, 22.0 - cave * 9 + sy * .55, 22.0);
-    camera.lookAt(targetX, 1.05 + sy * .7, -.15);
+    const gate=portalAt(focus);
+    const endPulse=gate?.destination==="end"?Math.max(0,1-Math.abs(focus-gate.x)/1.6):0;
+    // Visual absorption only: keep the real player's ground height unchanged.
+    hero.root.scale.setScalar(1.08*(1-(reduced?0:endPulse*.88)));
+    const zoom=1+(reduced?0:endPulse*.13);
+    if(camera.zoom!==zoom){camera.zoom=zoom;camera.updateProjectionMatrix();}
+    camera.lookAt(targetX, 1.05 + sy * .7 - (reduced?0:endPulse*.45), -.15);
+    host.dataset.endAbsorb=String(endPulse>.3);
 
     const world = worldClock(elapsed);
     const elevation = Math.sin(world.angle);
