@@ -1,5 +1,6 @@
 import { Group, Mesh } from 'three';
-import { actor } from './actors';
+import { actor, type Kind } from './actors';
+import { biomeAt, caveAt } from './biomes';
 import { terrainHeight, workerSite, type Tile } from './terrain';
 import type { WorldTiles } from './tiles';
 
@@ -21,6 +22,8 @@ export function workerField(group:Group,tiles:WorldTiles) {
   group.add(site,worker.root);
   worker.root.visible=false;
   let current=0, location=workerSite(1);
+  let task: 'wood'|'mine'|'animal'|'monster' = 'wood';
+  let target: ReturnType<typeof actor> | undefined;
   const logs:Mesh[] = [], leaves:Mesh[] = [], placed:Mesh[] = [], particles:Mesh[] = [];
   function block(tile:Tile,x:number,y:number,z:number,sx=1,sy=1,sz=1) {
     const mesh = new Mesh(tiles.block(tile),tiles.material);
@@ -30,9 +33,20 @@ export function workerField(group:Group,tiles:WorldTiles) {
     current=minute; site.clear();
     logs.length=leaves.length=placed.length=particles.length=0;
     location=workerSite(minute);
+    const biome=biomeAt(location.x);
+    task=minute%4===1 && biome!=='desert' && biome!=='badlands'?'wood':minute%4===3?'animal':minute%4===0?'monster':'mine';
+    if(caveAt(location.x)>.1 && location.z<0){ location.z=Math.max(4,-location.z); location.y=terrainHeight(location.x,location.z); }
+    target=undefined;
     const {x,y,z}=location;
-    for(let i=0;i<3;i++) logs.push(block('bark',x,y+i+.5,z,.78,1,.78));
-    for(let h=2;h<=4;h++) {
+    if(task==='animal'||task==='monster') {
+      const kinds: Kind[]=task==='animal'?['pig','sheep','chicken']:['zombie','skeleton','creeper'];
+      target=actor(tiles,kinds[Math.floor(minute/4)%kinds.length]);
+      site.add(target.root);
+      for(let i=0;i<3;i++) particles.push(block(task==='animal'?'wool':'steel',x,y+.5,z,.22,.22,.22));
+      return;
+    }
+    for(let i=0;i<3;i++) logs.push(block(task==='wood'?'bark':i===1?'ironOre':i===2?'coalOre':'stone',x,y+i*.9+.45,z,.9,.9,.9));
+    if(task==='wood') for(let h=2;h<=4;h++) {
       const r=h===4?1:2;
       for(let dx=-r;dx<=r;dx++) for(let dz=-r;dz<=r;dz++){
         if(Math.abs(dx)===r && Math.abs(dz)===r)continue;
@@ -43,8 +57,8 @@ export function workerField(group:Group,tiles:WorldTiles) {
     }
     for(let i=0;i<3;i++){
       const bx=x+2+i%2,bz=z;
-      placed.push(block('bark',bx,terrainHeight(bx,bz)+.5+(i===2?1:0),bz));
-      particles.push(block('rings',x,y+1,z,.25,.25,.25));
+      placed.push(block(task==='wood'?'planks':'stone',bx,terrainHeight(bx,bz)+.5+(i===2?1:0),bz));
+      particles.push(block(task==='wood'?'rings':'ironOre',x,y+1,z,.25,.25,.25));
     }
   }
   function floor(x:number,z:number) {
@@ -57,11 +71,31 @@ export function workerField(group:Group,tiles:WorldTiles) {
     if(prepared!==current)setup(prepared);
     if(current!==minute || minute===0){
       worker.root.visible=false;
+      if(target)target.root.visible=false;
       logs.forEach(m=>m.visible=true); leaves.forEach(m=>m.visible=true);
       placed.forEach(m=>m.visible=false); particles.forEach(m=>m.visible=false);
       return 'waiting';
     }
     const {x,y,z}=location;
+    if(target){
+      const tx=x+Math.min(2.5,Math.max(0,age-1.5)*.45);
+      const tz=z+Math.sin(age*1.2)*.35;
+      target.root.visible=age<6.7;
+      target.root.position.set(tx,floor(tx,Math.round(tz)),tz);
+      target.root.rotation.y=0;
+      target.pose(age*7,age<5.5&&!reduced);
+      particles.forEach((m,i)=>{
+        m.visible=age>=6.7 && age<8.2;
+        if(m.visible)m.position.set(tx-.15*i,floor(tx,z)+.3,z+.2*i);
+      });
+      worker.root.visible=active;
+      if(!active)return 'done';
+      const px=age<1.5?mix(x-2.6,x-1.05,age/1.5):age<6.7?tx-1.05:age<8.2?mix(tx-1.05,tx,(age-6.7)/1.5):mix(tx,x+5,(age-8.2)/5.8);
+      worker.root.position.set(px,floor(px,z),z);
+      worker.root.rotation.y=0;
+      worker.pose(t*6.5,(age<1.5||age>=6.7)&&!reduced,0,false,age>=1.5&&age<6.7?'chop':age>=8.2?'carry':null);
+      return age<1.5?'approach':age<6.7?'hunt':age<8.2?'collect':'explore';
+    }
     const chopped=Math.min(3,Math.max(0,Math.floor((age-1.5)/1.25)));
     const built=Math.min(chopped,Math.min(3,Math.max(0,Math.floor((age-8)/.9)+1)));
     logs.forEach((m,i)=>m.visible=i>=chopped);
@@ -77,7 +111,7 @@ export function workerField(group:Group,tiles:WorldTiles) {
     let px=x-2.6, direction=0, walking=false, work:'chop'|'carry'|'place'|null=null;
     let phase='approach';
     if(age<1.5){px=mix(x-2.6,x-1.05,age/1.5);walking=true;}
-    else if(age<5.5){px=x-1.05;work='chop';phase='chop';}
+    else if(age<5.5){px=x-1.05;work='chop';phase=task==='mine'?'mine':'chop';}
     else if(age<8){px=mix(x-1.05,x+1.1,(age-5.5)/2.5);walking=true;work='carry';phase='carry';}
     else if(age<10.8){px=x+1.1;work='place';phase='build';}
     else {px=mix(x+1.1,x+4.8,(age-10.8)/3.2);walking=true;direction=0;phase='explore';}
