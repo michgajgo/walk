@@ -73,7 +73,7 @@ export const NIGHT_WAVE = 10;
 
 export function nightWave(wave: number): Path[] {
   const start = wave * NIGHT_WAVE;
-  if (start < 0 || ['ocean','end'].includes(biomeAt(start*SNEAK_SPEED)) || (biomeAt(start*SNEAK_SPEED)!=='nether' && worldClock(start * 1000).phase !== '밤')) return [];
+  if (start < 0 || ['ocean','nether','end'].includes(biomeAt(start*SNEAK_SPEED)) || (biomeAt(start*SNEAK_SPEED)!=='nether' && worldClock(start * 1000).phase !== '밤')) return [];
   return (['zombie', 'creeper', 'spider', 'skeleton'] as const).map((kind, i) => {
     const begins = start + i * .83;
     const front = (wave + i) % 4 !== 0;
@@ -113,7 +113,7 @@ export function mobField(group: Group, tiles: WorldTiles) {
       if (age >= LIFT_DURATION || t < (path.starts ?? 0) || (age < 0 && t > (path.ends ?? Infinity))) continue;
       const p = path.sample(Math.min(t, path.hit));
       if (Math.abs(p.x - x) > 35) continue;
-      if (['ocean','end'].includes(biomeAt(p.x))) continue;
+      if (['ocean','nether','end'].includes(biomeAt(p.x))) continue;
       if (reduced && age >= 0) continue;
       present.add(path.id);
       let model = models.get(path.id);
