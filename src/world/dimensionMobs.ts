@@ -1,6 +1,6 @@
 import { Group, Mesh } from 'three';
 import { biomeAt } from './biomes';
-import { terrainHeight, noise, type Tile } from './terrain';
+import { terrainHeight, type Tile } from './terrain';
 import { APPROACH_DISTANCE, LIFT_DURATION, liftAt } from './lift';
 import type { WorldTiles } from './tiles';
 const nether=['zombified-piglin','blaze','magma-cube','ghast','strider'] as const;
