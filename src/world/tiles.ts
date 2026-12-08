@@ -15,6 +15,7 @@ const colors: Record<Tile, [number, number, number, number]> = {
   pig: [222, 142, 145, 22], pigFace: [225, 147, 151, 20], horse: [142, 93, 56, 32], horseFace: [147, 99, 65, 28],
   creeper: [95, 154, 59, 62], creeperFace: [99, 155, 64, 60], spider: [57, 46, 43, 39], spiderFace: [63, 51, 47, 34], skeletonFace: [214, 213, 200, 15],
   cactus:[69,125,47,23], redSand:[177,99,49,27], coalOre:[124,125,119,24], ironOre:[124,125,119,24], planks:[165,124,72,18], moss:[75,119,48,32],
+  netherrack:[113,44,45,65], lava:[238,105,15,65], basalt:[61,57,66,28], glowstone:[239,171,68,46], crimson:[132,29,65,36], endStone:[218,218,155,27], obsidian:[35,27,54,30], chorus:[108,67,134,27], purpur:[167,115,170,23],
 };
 
 export function worldTiles() {
@@ -43,6 +44,12 @@ export function worldTiles() {
         if (cluster > .72 && f > .25) color = tile === "coalOre" ? "#343438" : "#b58a70";
       }
       if (tile === "planks" && (py % 5 === 0 || (px + Math.floor(py/5)*7)%15===0)) color = "#795633";
+      if (tile === "lava") color = cluster>.6 ? rgb(255,164+d,29) : rgb(224+d,67+d*.65,9);
+      if (tile === "glowstone" && (px%5===0 || py%5===0)) color="#aa672c";
+      if (tile === "basalt" && px%4===0) color="#38323e";
+      if (tile === "obsidian" && f>.78) color="#594270";
+      if (tile === "endStone" && cluster>.77) color="#b8b986";
+      if (tile === "chorus" && px%4===0) color="#55356f";
       if (tile === "cactus" && px % 4 === 0) color = "#42713a";
       if (tile === "ice" && ((px + py * 2) % 17 < 2 && cluster > .52 || f > .96)) color = rgb(177 + d, 209 + d, 233 + d);
       if (tile === "water" && ((py === 3 || py === 11) && cluster > .42 || (py === 7 && px > 5 && px < 12))) color = rgb(76 + d, 146 + d, 193 + d);
