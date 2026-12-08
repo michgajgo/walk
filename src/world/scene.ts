@@ -93,6 +93,8 @@ export function mountWorld(host: HTMLDivElement, readFrame: ReadFrame) {
       icePath.setMatrixAt(idx++, transform.matrix);
     }
     icePath.count = idx;
+    host.dataset.iceBlocks = String(idx);
+    host.dataset.iceWidth = String(2 * PATH_HALF_WIDTH + 1);
     icePath.instanceMatrix.needsUpdate = true;
   }
 
@@ -173,6 +175,9 @@ export function mountWorld(host: HTMLDivElement, readFrame: ReadFrame) {
 
     const sy = pathY(focus);
     hero.root.position.set(focus, sy, 0);
+    host.dataset.heroHeight = String(hero.root.position.y);
+    // The next three columns exist before the hero can approach them, including over the void.
+    host.dataset.iceReady = String(iceStep === stepX && icePath.count === (ICE_TRAIL + ICE_LOOKAHEAD + 1) * (2 * PATH_HALF_WIDTH + 1));
     hero.pose(t * 5.0, running && !reduced);
     const cave = caveAt(focus), biome = biomeAt(focus);
     host.dataset.biome = biome;
@@ -185,9 +190,12 @@ export function mountWorld(host: HTMLDivElement, readFrame: ReadFrame) {
     const elevation = Math.sin(world.angle);
     const daytime = smooth((elevation + .15) / .53);
     const golden = (1 - smooth(Math.abs(elevation) / .46)) * .89;
-    const weather = biome === "desert" || biome === "badlands" ? 0 : world.rain * (1-cave);
+    const weather = ["desert","badlands","nether","end"].includes(biome) ? 0 : world.rain * (1-cave);
     sky.copy(nightSky).lerp(daySky, daytime).lerp(sunsetSky, golden * .72).lerp(stormSky, weather * .57);
     sky.lerp(color.set(0x34383b),cave*.84);
+    if (biome === "nether") sky.set(0x451c25);
+    if (biome === "end") sky.set(0x161321);
+    if (biome === "ocean") sky.lerp(color.set(0x73a7c7),daytime*.45);
     fog.color.copy(sky);
     fog.near = 46 - 16 * weather;
     fog.far = 82 - 22 * weather;
@@ -196,6 +204,8 @@ export function mountWorld(host: HTMLDivElement, readFrame: ReadFrame) {
     ambient.intensity = (.72 + daytime * 1.31) * (1 - weather * .28) * (1-cave*.42);
     sunlight.color.copy(moonColor).lerp(sunWhite, daytime).lerp(sunWarm, golden * .79);
     sunlight.intensity = (.36 + daytime * 2.18) * (1 - weather * .68) * (1-cave*.78);
+    if(biome==="nether"){ambient.color.set(0xff9670);ambient.groundColor.set(0xb34f25);ambient.intensity=1.55;sunlight.color.set(0xffb064);sunlight.intensity=1.15;fog.near=25;fog.far=68;}
+    if(biome==="end"){ambient.color.set(0xd5c9ff);ambient.groundColor.set(0x77648d);ambient.intensity=1.6;sunlight.color.set(0xded0ff);sunlight.intensity=1.1;fog.near=45;fog.far=96;}
     sunlight.position.set(focus - 10 * Math.cos(world.angle), 10 + Math.max(0, elevation) * 10, 12);
     sunlight.target.position.set(focus, 0, 0);
 
