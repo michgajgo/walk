@@ -1,6 +1,7 @@
 import { PATH_HALF_WIDTH } from "./lift";
+import { biomeAt, caveAt } from "./biomes";
 
-export type Tile = "grass" | "grassSide" | "dirt" | "stone" | "gravel" | "ice" | "water" | "sand" | "bark" | "rings" | "leaves" | "pine" | "grassBlade" | "yellow" | "red" | "snow" | "skin" | "face" | "hair" | "shirt" | "pants" | "shoe" | "zombie" | "zombieFace" | "white" | "chickenFace" | "wool" | "sheepFace" | "hoof" | "npcShirt" | "steel" | "pig" | "pigFace" | "horse" | "horseFace" | "creeper" | "creeperFace" | "spider" | "spiderFace" | "skeletonFace";
+export type Tile = "grass" | "grassSide" | "dirt" | "stone" | "gravel" | "ice" | "water" | "sand" | "bark" | "rings" | "leaves" | "pine" | "grassBlade" | "yellow" | "red" | "snow" | "skin" | "face" | "hair" | "shirt" | "pants" | "shoe" | "zombie" | "zombieFace" | "white" | "chickenFace" | "wool" | "sheepFace" | "hoof" | "npcShirt" | "steel" | "pig" | "pigFace" | "horse" | "horseFace" | "creeper" | "creeperFace" | "spider" | "spiderFace" | "skeletonFace" | "cactus" | "redSand" | "coalOre" | "ironOre" | "planks" | "moss";
 
 export function noise(a: number, b: number, seed = 0) {
   let n = Math.imul(a | 0, 0x1b873593) ^ Math.imul(b | 0, 0x85ebca6b) ^ Math.imul(seed | 0, 0x9e3779b1);
@@ -34,7 +35,9 @@ export function terrainHeight(x: number, z: number) {
   const hill = field(x, z, 11, 61) * 5.2 + field(x, z, 5, 13) * 1.7 - 3.0;
   const edge = Math.min(1, Math.abs(z) / 4);
   const raw = Math.floor((hill + spur * 5.2 - cut * 6.3) * edge + .78 + (z < 0 ? .46 : -.1));
-  const height = Math.round(path + (raw - path) * edge);
+  const b = biomeAt(x);
+  const variation = b === "plains" || b === "desert" ? .55 : b === "badlands" ? 1.4 : 1;
+  const height = Math.round(path + (raw - path) * edge * variation);
   return z > 0 && z <= 3 ? Math.min(height, path + z - 1) : height;
 }
 
@@ -55,6 +58,10 @@ export function workerSite(minute: number) {
 export function surface(x: number, z: number, height: number): Tile {
   if (height < -1) return "sand";
   if (height === -1) return "sand";
+  const biome = biomeAt(x);
+  if (biome === "desert") return "sand";
+  if (biome === "snow") return "snow";
+  if (biome === "badlands") return height >= 2 ? "stone" : "redSand";
   const initialRock = Math.hypot((x - 8) / 7, (z + 3) / 4.2);
   const ridges = field(x, z, 6, 76);
   if ((height >= 2 && initialRock < .83) || (height >= 3 && ridges > .54)) return ridges < .46 ? "gravel" : "stone";
@@ -83,6 +90,7 @@ export function fillTerrain(anchor: number, place: Place) {
   const lastMinute = Math.ceil((anchor+60)/(60*1.295));
   const sites = Array.from({length: Math.max(0,lastMinute-firstMinute+1)},(_,i)=>workerSite(firstMinute+i));
   for (let x = anchor - 48; x <= anchor + 52; x++) for (let z = -38; z <= 38; z++) {
+    const cave = caveAt(x), biome = biomeAt(x);
     const h = terrainHeight(x, z), top = surface(x, z, h);
     const inCorridor = Math.abs(z) <= PATH_HALF_WIDTH;
     const atWall = Math.abs(z) === PATH_HALF_WIDTH + 1;
@@ -94,14 +102,29 @@ export function fillTerrain(anchor: number, place: Place) {
       place(tile, x, level + .5, z, 1, 1, 1, tint, level >= -1 && Math.abs(z) <= PATH_HALF_WIDTH);
     }
     if (inCorridor && h < -1) for (let level = h; level < -1; level++) place("stone", x, level + .5, z, 1, 1, 1, tint);
-    if (h < -1 && !inCorridor) place("water", x, -1.11, z, 1, .08, 1, tint);
+    if (h < -1 && !inCorridor) place(biome === "snow" ? "ice" : "water", x, -1.11, z, 1, .08, 1, tint);
+    // Hollow mountain passage: roof and rear rock wall, with the near side cut away for the isometric camera.
+    if (cave > 0 && z >= -7 && z <= 3) {
+      const roof = 4 + Math.floor((1-cave)*3 + noise(x,z,71)*1.6);
+      if (z <= 0) for(let y=roof;y<roof+2;y++) place("stone",x,y+.5,z,1,1,1,.80+noise(x,z,y)*.18);
+      if (z <= -4) for(let y=Math.max(0,h);y<roof;y++) {
+        const n=noise(x,z,y+191); place(n>.96?"ironOre":n>.87?"coalOre":"stone",x,y+.5,z,1,1,1,.83);
+      }
+      if (z === -3 && noise(x,z,192)>.88) { place("moss",x,Math.max(0,h)+.2,z,.7,.4,.7); }
+      continue;
+    }
+    if (biome === "desert" || biome === "badlands") {
+      if (Math.abs(z)>3 && h>=0 && noise(x,z,133)>.989) for(let i=0;i<2+Math.floor(noise(x,z,134)*2);i++) place("cactus",x,h+i+.5,z,.72,1,.72);
+      continue;
+    }
+    if (biome === "snow" && Math.abs(z)>3 && h>=0 && noise(x,z,4)>.994) { tree(place,x,h,z,true); continue; }
     if (top !== "grass" || Math.abs(z) < 2) continue;
 
     // Reserve the NPC work area, not the surrounding landscape.
     if (sites.some(site => Math.abs(x-site.x)<=5 && Math.abs(z-site.z)<=3)) continue;
     const fixed = trees.find(([tx, tz]) => x === tx && z === tz);
-    if (fixed || ((x < -19 || x > 21 || Math.abs(z) >= 13) && (z < -3 || z >= 8) && noise(x, z, 4) > .994)) {
-      tree(place, x, h, z, fixed ? Boolean(fixed[2]) : noise(x, z, 49) > .65);
+    if (fixed || ((x < -19 || x > 21 || Math.abs(z) >= 13) && (z < -3 || z >= 8) && noise(x, z, 4) > (biome === "taiga" ? .983 : biome === "plains" ? .998 : .994))) {
+      tree(place, x, h, z, fixed ? Boolean(fixed[2]) : biome === "taiga" || noise(x, z, 49) > .65);
     } else {
       const plant = noise(x, z, 42);
       if (plant > .78) {
