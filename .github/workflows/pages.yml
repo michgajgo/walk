@@ -63,13 +63,28 @@ jobs:
             const page = await browser.newPage({...devices['Pixel 7']});
             page.on('pageerror', e => console.error('PAGE ERROR:',e.message));
             page.on('requestfailed',r=>console.error('REQUEST FAILED:',r.url(),r.failure()));
+            await page.addInitScript(() => {
+              const now = Date.now.bind(Date);
+              Date.now = () => window.__walkTestNow ?? now();
+            });
             await page.goto('http://localhost:4173/walk/',{waitUntil:'domcontentloaded'});
             await page.locator('.walk-toggle').waitFor({state:'visible',timeout:30000});
             await page.locator('.world-canvas[data-world-status="ready"]').waitFor({timeout:30000});
+            const started = await page.evaluate(()=>Date.now());
             await page.locator('.walk-toggle').click();
             await page.locator('.walk-toggle[data-running="true"]').waitFor();
             await page.waitForTimeout(1500);
             console.log('PASS: mobile UI, WebGL world, and walk button');
+            const phase = async (ms, expected) => {
+              await page.evaluate(t=>{window.__walkTestNow=t;},started+ms);
+              await page.locator('.world-canvas[data-worker-phase="'+expected+'"]').waitFor({timeout:30000});
+            };
+            await phase(30000,'waiting');
+            await phase(63500,'chop');
+            await phase(69000,'build');
+            await phase(76000,'done');
+            await phase(123500,'chop');
+            console.log('PASS: worker absent before minute one, chops, builds, leaves and returns next minute');
           } finally { await browser.close(); }
           JS
       - uses: actions/configure-pages@v5
