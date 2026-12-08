@@ -1,7 +1,7 @@
 import { PATH_HALF_WIDTH } from "./lift";
 import { biomeAt, caveAt } from "./biomes";
 
-export type Tile = "grass" | "grassSide" | "dirt" | "stone" | "gravel" | "ice" | "water" | "sand" | "bark" | "rings" | "leaves" | "pine" | "grassBlade" | "yellow" | "red" | "snow" | "skin" | "face" | "hair" | "shirt" | "pants" | "shoe" | "zombie" | "zombieFace" | "white" | "chickenFace" | "wool" | "sheepFace" | "hoof" | "npcShirt" | "steel" | "pig" | "pigFace" | "horse" | "horseFace" | "creeper" | "creeperFace" | "spider" | "spiderFace" | "skeletonFace" | "cactus" | "redSand" | "coalOre" | "ironOre" | "planks" | "moss";
+export type Tile = "grass" | "grassSide" | "dirt" | "stone" | "gravel" | "ice" | "water" | "sand" | "bark" | "rings" | "leaves" | "pine" | "grassBlade" | "yellow" | "red" | "snow" | "skin" | "face" | "hair" | "shirt" | "pants" | "shoe" | "zombie" | "zombieFace" | "white" | "chickenFace" | "wool" | "sheepFace" | "hoof" | "npcShirt" | "steel" | "pig" | "pigFace" | "horse" | "horseFace" | "creeper" | "creeperFace" | "spider" | "spiderFace" | "skeletonFace" | "cactus" | "redSand" | "coalOre" | "ironOre" | "planks" | "moss" | "netherrack" | "lava" | "basalt" | "glowstone" | "crimson" | "endStone" | "obsidian" | "chorus" | "purpur";
 
 export function noise(a: number, b: number, seed = 0) {
   let n = Math.imul(a | 0, 0x1b873593) ^ Math.imul(b | 0, 0x85ebca6b) ^ Math.imul(seed | 0, 0x9e3779b1);
@@ -28,6 +28,19 @@ export function pathHeight(_x: number) { return 0; }
 export function pathY(_x: number) { return 0; }
 
 export function terrainHeight(x: number, z: number) {
+  const region = biomeAt(x);
+  if(region==="ocean") {
+    const reef=field(x,z,13,312);
+    return -7+Math.round(reef*3);
+  }
+  if(region==="nether") {
+    const ridge=field(x,z,13,501)*.7+field(x,z,5,502)*.3;
+    return ridge<.42 ? -5 : Math.round((ridge-.42)*21)-1;
+  }
+  if(region==="end") {
+    const island=field(x,z,16,709)*.75+field(x,z,7,710)*.25;
+    return island<.46 ? -28 : Math.round((island-.46)*12)-2;
+  }
   const path = naturalPathHeight(x);
   if (Math.abs(z) <= PATH_HALF_WIDTH) return path;
   const cut = Math.max(0, 1 - Math.hypot((x + 5) / 7, (z - 8) / 5));
@@ -56,9 +69,12 @@ export function workerSite(minute: number) {
 }
 
 export function surface(x: number, z: number, height: number): Tile {
+  const biome = biomeAt(x);
+  if (biome === "ocean") return "sand";
+  if (biome === "nether") return "netherrack";
+  if (biome === "end") return "endStone";
   if (height < -1) return "sand";
   if (height === -1) return "sand";
-  const biome = biomeAt(x);
   if (biome === "desert") return "sand";
   if (biome === "snow") return "snow";
   if (biome === "badlands") return height >= 2 ? "stone" : "redSand";
@@ -92,6 +108,45 @@ export function fillTerrain(anchor: number, place: Place) {
   for (let x = anchor - 48; x <= anchor + 52; x++) for (let z = -38; z <= 38; z++) {
     const cave = caveAt(x), biome = biomeAt(x);
     const h = terrainHeight(x, z), top = surface(x, z, h);
+    // Dimensions are generated independently from the always-present ice bridge.
+    if(biome==="ocean" || biome==="nether" || biome==="end") {
+      if(biome==="end" && h<=-28) continue;
+      const material:Tile=biome==="ocean"?"sand":biome==="nether"?"netherrack":"endStone";
+      const base=biome==="end"?Math.min(-5,h-3):Math.min(h-2,-3);
+      const tint=.85+noise(x,z,212)*.2;
+      // Render exposed cliffs and solid island sides without filling the void.
+      for(let level=base;level<h;level++) {
+        const tile:Tile=biome==="nether" && level<h-2 && noise(x,z,level+419)>.72?"basalt":material;
+        place(tile,x,level+.5,z,1,1,1,tint);
+      }
+      if(biome==="ocean") {
+        place("water",x,-.72,z,1,.12,1,.82+noise(x,z,813)*.12);
+        continue;
+      }
+      if(biome==="nether") {
+        if(h<-2)place("lava",x,-2.15,z,1,.18,1,1);
+        if(h>=0 && Math.abs(z)>3 && noise(x,z,141)>.989) {
+          const tall=2+Math.floor(noise(x,z,142)*4);
+          for(let i=0;i<tall;i++)place("basalt",x,h+i+.5,z,1,1,1,.9);
+          place("glowstone",x,h+tall+.5,z,1,1,1,1.12);
+        } else if(h>=0 && Math.abs(z)>2 && noise(x,z,144)>.986) {
+          place("crimson",x,h+.5,z,.65,1,.65);
+          for(let dx=-1;dx<=1;dx++)for(let dz=-1;dz<=1;dz++)place("crimson",x+dx,h+1.5,z+dz,1,1,1,1);
+        }
+        continue;
+      }
+      // End islands, tall obsidian towers and chorus vegetation above the void.
+      if(h>=-1 && Math.abs(z)>=4 && x%17===0 && z%11===0) {
+        const height=6+Math.floor(noise(x,z,721)*7);
+        for(let level=0;level<height;level++)place("obsidian",x,h+level+.5,z,1.8,1,1.8,.9);
+        place("purpur",x,h+height+.5,z,.8,1,.8,1.1);
+      } else if(h>=-1 && Math.abs(z)>2 && noise(x,z,722)>.986) {
+        for(let level=0;level<3;level++)place("chorus",x,h+level+.5,z,.38,1,.38);
+        place("purpur",x,h+3.3,z,.65,.65,.65);
+        place("chorus",x+.55,h+1.7,z,.9,.34,.34);
+      }
+      continue;
+    }
     const inCorridor = Math.abs(z) <= PATH_HALF_WIDTH;
     const atWall = Math.abs(z) === PATH_HALF_WIDTH + 1;
     // Terrain beside the cut must be solid down to the ice foundation, even if the original neighboring terrain was higher.
