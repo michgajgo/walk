@@ -28,6 +28,7 @@ export function actor(tiles: WorldTiles, kind: Kind) {
     const p = new Group(); p.position.set(x, y, z); body.add(p); return p;
   };
   const legs: Group[] = [], arms: Group[] = [];
+  let workTool: Group | undefined, carriedBlock: Group | undefined;
   if (kind === "chicken") {
     box(body, "white", -.11, .48, 0, .54, .37, .37);
     box(body, "white", -.11, .50, -.21, .39, .24, .06);
@@ -122,6 +123,13 @@ export function actor(tiles: WorldTiles, kind: Kind) {
       const arm = pivot(0, 1.62, z); arms.push(arm);
       box(arm, shirt, 0, -.1, 0, .292, .275, .257);
       box(arm, skin, 0, -.421, 0, .265, .407, .23);
+      if (kind === "traveler" && z > 0) {
+        workTool = new Group(); arm.add(workTool); workTool.position.set(.08,-.61,0);
+        box(workTool,"bark",.15,0,0,.42,.065,.065);
+        box(workTool,"steel",.32,.06,0,.15,.27,.10); workTool.visible = false;
+        carriedBlock = new Group(); arm.add(carriedBlock); carriedBlock.position.set(.17,-.65,0);
+        box(carriedBlock,"rings",0,0,0,.27,.27,.27); carriedBlock.visible = false;
+      }
     }
   }
 
@@ -135,7 +143,7 @@ export function actor(tiles: WorldTiles, kind: Kind) {
   }
 
   let tinted = false;
-  function pose(step: number, moving: boolean, knocked = 0, hit = false) {
+  function pose(step: number, moving: boolean, knocked = 0, hit = false, work: 'chop' | 'place' | 'carry' | null = null) {
     const stride = moving ? Math.sin(step) * (crouch ? .32 : .55) : 0;
     legs.forEach((leg, index) => {
       if (kind === "spider") leg.rotation.y = (index < 4 ? 1 : -1) * (.82 - (index % 4) * .53) + stride * (index % 2 ? -.55 : .55);
@@ -145,6 +153,11 @@ export function actor(tiles: WorldTiles, kind: Kind) {
       arm.rotation.z = kind === "zombie" ? 1.48 + stride * .18 : stride * (index === 0 ? -1 : 1);
       arm.rotation.x = index === 0 ? -.025 : .025;
     });
+    if (workTool) workTool.visible = work === 'chop';
+    if (carriedBlock) carriedBlock.visible = work === 'carry' || work === 'place';
+    if (kind === 'traveler' && work && arms[1]) {
+      arms[1].rotation.z = work === 'chop' ? 1.03 + Math.sin(step * 2.1) * .72 : work === 'place' ? .95 + Math.sin(step * 1.7) * .38 : .88;
+    }
     body.position.y = (moving ? Math.abs(Math.sin(step)) * (crouch ? .02 : .055) : 0) + knocked * .29;
     body.rotation.x = -knocked * Math.PI / 2;
     shadow.visible = knocked < .63;
