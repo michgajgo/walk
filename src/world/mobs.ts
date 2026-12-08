@@ -1,6 +1,7 @@
 import type { Group } from 'three';
 import { actor, type Kind } from './actors';
 import { worldClock } from './clock';
+import { biomeAt } from './biomes';
 import { noise, pathY, terrainHeight } from './terrain';
 import type { WorldTiles } from './tiles';
 import { APPROACH_DISTANCE, LIFT_DURATION, PATH_HALF_WIDTH, liftAt } from './lift';
@@ -51,8 +52,9 @@ export function pasture(segment: number): Path[] {
     [9.2, -2.0, 'pig', true], [13.3, -5.1, 'sheep'], [18.3, -3.1, 'chicken'], [23.4, 2.1, 'sheep', true],
     [29.1, -2.4, 'horse', true], [32.9, 5.6, 'pig'], [39.7, -3.25, 'chicken'], [44.5, 2.2, 'pig', true], [49.6, -4, 'horse'],
   ];
-  return marks.map(([x, z, kind, crosses], i) => {
+  return marks.flatMap(([x, z, kind, crosses], i) => {
     const origin = segment * 56 + x, phase = noise(segment, i, 816) * Math.PI * 2, center = origin / SNEAK_SPEED;
+    if (['ocean','nether','end'].includes(biomeAt(origin))) return [];
     const xz = (t: number) => ({
       x: origin + .88 * Math.sin((t - center) * .72 + (crosses ? 0 : phase)),
       z: crosses ? z * Math.sin((t - center) * .64) : z + .85 * Math.sin(t * .36 + phase),
@@ -63,7 +65,7 @@ export function pasture(segment: number): Path[] {
     };
     const path: Path = { id: `animal:${segment}:${i}`, kind, sample, hit: Infinity };
     path.hit = collision(path, center - 3, center + 3);
-    return path;
+    return [path];
   });
 }
 
@@ -71,7 +73,7 @@ export const NIGHT_WAVE = 10;
 
 export function nightWave(wave: number): Path[] {
   const start = wave * NIGHT_WAVE;
-  if (start < 0 || worldClock(start * 1000).phase !== '밤') return [];
+  if (start < 0 || ['ocean','end'].includes(biomeAt(start*SNEAK_SPEED)) || (biomeAt(start*SNEAK_SPEED)!=='nether' && worldClock(start * 1000).phase !== '밤')) return [];
   return (['zombie', 'creeper', 'spider', 'skeleton'] as const).map((kind, i) => {
     const begins = start + i * .83;
     const front = (wave + i) % 4 !== 0;
@@ -111,6 +113,7 @@ export function mobField(group: Group, tiles: WorldTiles) {
       if (age >= LIFT_DURATION || t < (path.starts ?? 0) || (age < 0 && t > (path.ends ?? Infinity))) continue;
       const p = path.sample(Math.min(t, path.hit));
       if (Math.abs(p.x - x) > 35) continue;
+      if (['ocean','end'].includes(biomeAt(p.x))) continue;
       if (reduced && age >= 0) continue;
       present.add(path.id);
       let model = models.get(path.id);
