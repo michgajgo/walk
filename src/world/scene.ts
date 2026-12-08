@@ -4,9 +4,10 @@ import {
   Scene, WebGLRenderer,
 } from "three";
 import { actor } from "./actors";
-import { worldClock } from "./clock";
+import { worldClock, weatherAt } from "./clock";
+import { portalField } from "./portals";
 import { SNEAK_SPEED, mobField } from "./mobs";
-import { ICE_LOOKAHEAD, ICE_TRAIL, PATH_HALF_WIDTH, LIFT_DURATION, liftAt } from "./lift";
+import { ICE_LOOKAHEAD, ICE_TRAIL, PATH_HALF_WIDTH, LIFT_DURATION, ICE_TRIGGER_LEAD, iceStepAt, liftAt } from "./lift";
 import { fillTerrain, noise, pathHeight, pathY, type Tile } from "./terrain";
 import { worldTiles } from "./tiles";
 import { workerField } from "./workers";
@@ -40,6 +41,8 @@ export function mountWorld(host: HTMLDivElement, readFrame: ReadFrame) {
   const ambient = new HemisphereLight();
   scene.add(sunlight, sunlight.target, ambient);
   const tiles = worldTiles();
+  const portals = new Group(); scene.add(portals);
+  const portal = portalField(portals,tiles,host);
   const hero = actor(tiles, "steve");
   hero.root.scale.setScalar(1.08);
   const wildlife = new Group();
@@ -67,9 +70,9 @@ export function mountWorld(host: HTMLDivElement, readFrame: ReadFrame) {
       let count = 0;
       for (let i = 0; i < list.length; i += 7) {
         const x = list[i];
-        const age = (position - (x - ICE_LOOKAHEAD - 1.25)) / SPEED;
+        const age = (position - (x - ICE_LOOKAHEAD - ICE_TRIGGER_LEAD)) / SPEED;
         const inTrail = x >= stepX - ICE_TRAIL;
-        if (inTrail && (x <= ICE_LOOKAHEAD || age >= LIFT_DURATION || (reduced && x <= stepX + ICE_LOOKAHEAD))) continue;
+        if (inTrail && (x <= iceStepAt(0)+ICE_LOOKAHEAD || age >= LIFT_DURATION || (reduced && x <= stepX + ICE_LOOKAHEAD))) continue;
         const lift = inTrail && !reduced ? liftAt(age) : { rise: 0, scale: 1 };
         transform.position.set(x, list[i + 1] + lift.rise, list[i + 2]);
         transform.scale.set(list[i + 3], list[i + 4], list[i + 5]);
@@ -173,18 +176,21 @@ export function mountWorld(host: HTMLDivElement, readFrame: ReadFrame) {
     const reduced = reducedMotion.matches;
     const position = t * SPEED;
     const focus = reduced ? Math.floor(position) : position;
-    const stepX = Math.round(focus);
+    const stepX = iceStepAt(focus);
     if (stepX !== iceStep) { iceStep = stepX; updateIcePath(stepX); }
     const anchor = Math.floor(focus / 16) * 16;
     if (anchor !== terrainAnchor) { terrainAnchor = anchor; loadTerrain(anchor); }
     updateLane(focus, stepX, reduced);
+    portal.update(focus,t,reduced);
     updateMobs(t, running, reduced);
     host.dataset.workerPhase = updateWorker(t,reduced);
 
     const sy = pathY(focus);
     hero.root.position.set(focus, sy, 0);
     host.dataset.heroHeight = String(hero.root.position.y);
-    // The next three columns exist before the hero can approach them, including over the void.
+    // Ice and lifting blocks share the exact same frontier; no delayed replacement.
+    host.dataset.iceFrontier = String(stepX+ICE_LOOKAHEAD);
+    host.dataset.liftIceSync = String(stepX+ICE_LOOKAHEAD===Math.floor(focus+ICE_TRIGGER_LEAD+ICE_LOOKAHEAD));
     host.dataset.iceReady = String(iceStep === stepX && icePath.count === (ICE_TRAIL + ICE_LOOKAHEAD + 1) * (2 * PATH_HALF_WIDTH + 1));
     hero.pose(t * 5.0, running && !reduced);
     const cave = caveAt(focus), biome = biomeAt(focus);
@@ -198,7 +204,10 @@ export function mountWorld(host: HTMLDivElement, readFrame: ReadFrame) {
     const elevation = Math.sin(world.angle);
     const daytime = smooth((elevation + .15) / .53);
     const golden = (1 - smooth(Math.abs(elevation) / .46)) * .89;
-    const weather = ["desert","badlands","nether","end"].includes(biome) ? 0 : world.rain * (1-cave);
+    const conditions=weatherAt(elapsed,biome,cave);
+    const weather=conditions.intensity;
+    host.dataset.weather=conditions.kind;
+    host.dataset.weatherIntensity=String(weather.toFixed(2));
     sky.copy(nightSky).lerp(daySky, daytime).lerp(sunsetSky, golden * .72).lerp(stormSky, weather * .57);
     sky.lerp(color.set(0x34383b),cave*.84);
     if (biome === "nether") sky.set(0x451c25);
@@ -214,17 +223,21 @@ export function mountWorld(host: HTMLDivElement, readFrame: ReadFrame) {
     sunlight.intensity = (.36 + daytime * 2.18) * (1 - weather * .68) * (1-cave*.78);
     if(biome==="nether"){ambient.color.set(0xff9670);ambient.groundColor.set(0xb34f25);ambient.intensity=1.55;sunlight.color.set(0xffb064);sunlight.intensity=1.15;fog.near=25;fog.far=68;}
     if(biome==="end"){ambient.color.set(0xd5c9ff);ambient.groundColor.set(0x77648d);ambient.intensity=1.6;sunlight.color.set(0xded0ff);sunlight.intensity=1.1;fog.near=45;fog.far=96;}
+    if(conditions.kind==="thunder"){sky.lerp(color.set(0x363b4b),weather*.24);fog.color.copy(sky);ambient.intensity+=conditions.lightning*.25;sunlight.intensity+=conditions.lightning*.35;}
     sunlight.position.set(focus - 10 * Math.cos(world.angle), 10 + Math.max(0, elevation) * 10, 12);
     sunlight.target.position.set(focus, 0, 0);
 
-    rain.visible = weather > 0 && !reduced;
+    rain.visible = weather > .01 && !reduced;
     if (rain.visible) {
-      rainMaterial.opacity = .42 * weather;
+      const snow=conditions.kind==='snow';
+      rainMaterial.color.set(snow?0xf3f7ff:0xa6c1d2);
+      rainMaterial.opacity = (snow?.78:conditions.kind==='thunder'?.65:.42) * weather;
       for (let i = 0; i < drops.length; i += 6) {
         const x = focus + (noise(i, 8, 47) - .5) * 38;
-        const y = 14 - ((noise(i, 7, 37) * 19 + t * 13) % 19);
+        const y = 14 - ((noise(i, 7, 37) * 19 + t * (snow?2.5:conditions.kind==='thunder'?19:13)) % 19);
         const z = (noise(i, 31, 53) - .5) * 33;
-        drops.set([x - y * .07, y, z, x - y * .07 + .065, y - .68, z + .05], i);
+        const drift=snow?Math.sin(t*.85+i)*.55:0;
+        drops.set([x-y*.07+drift,y,z,x-y*.07+drift+(snow?.10:.065),y-(snow?.10:.68),z+(snow?.09:.05)],i);
       }
       rainGeometry.attributes.position.needsUpdate = true;
     }
@@ -254,7 +267,7 @@ export function mountWorld(host: HTMLDivElement, readFrame: ReadFrame) {
     for (const cell of terrain.children) (cell as InstancedMesh).dispose();
     icePath.dispose();
     for (const { mesh } of laneMeshes) mesh.dispose();
-    tiles.dispose(); rainGeometry.dispose(); rainMaterial.dispose();
+    portal.dispose(); tiles.dispose(); rainGeometry.dispose(); rainMaterial.dispose();
     renderer.dispose();
     renderer.domElement.remove();
   };
