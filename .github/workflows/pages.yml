@@ -42,6 +42,19 @@ jobs:
           dragon-fish 431e5d743ac3eada5b5726d3fc1636b2847d9f1eb15c5678c1cb00bad89a4fa1
           in-this-shirt ef9d384868e14e730299034d02f1fb1fdb5fd8dcc8428e3b2da8c1e0dd9fde2d
           TRACKS
+          # Prefer the album artwork already embedded in the user's MP3s.
+          if command -v ffmpeg >/dev/null 2>&1; then
+            for track in public/music/*.mp3; do
+              [ -f "$track" ] || continue
+              cover="${track%.mp3}.jpg"
+              if ffmpeg -hide_banner -loglevel error -y -i "$track" -map 0:v:0 -frames:v 1 -vf 'scale=256:256:force_original_aspect_ratio=increase,crop=256:256' "$cover"; then
+                echo "Extracted embedded cover: $cover"
+              else
+                rm -f "$cover"
+                echo "Using original generated label: $track"
+              fi
+            done
+          fi
           node --input-type=module -e 'import fs from "node:fs"; fs.writeFileSync("public/music/available.json", JSON.stringify(fs.readdirSync("public/music").filter(f=>f.endsWith(".mp3")).map(f=>f.slice(0,-4))));'
       - name: Install and build original project
         run: |
@@ -74,6 +87,18 @@ jobs:
             await page.locator('.walk-toggle').click();
             await page.locator('.walk-toggle[data-running="true"]').waitFor();
             await page.waitForTimeout(1500);
+            await page.locator('.disc-player[data-playing="true"] .vinyl img').waitFor({timeout:30000});
+            await page.waitForFunction(()=>document.querySelector('.vinyl img')?.naturalWidth>0);
+            const oldTrack=await page.locator('.vinyl').getAttribute('data-track');
+            if(await page.locator('.vinyl').evaluate(e=>getComputedStyle(e).animationPlayState)!=='running')throw new Error('Disc did not rotate');
+            await page.locator('audio').evaluate(e=>e.dispatchEvent(new Event('ended')));
+            await page.waitForFunction(old=>document.querySelector('.vinyl')?.getAttribute('data-track')!==old,oldTrack);
+            await page.locator('.disc-player[data-playing="true"]').waitFor({timeout:30000});
+            await page.locator('.disc-player').click();
+            await page.locator('.disc-player[data-playing="false"]').waitFor();
+            if(await page.locator('.vinyl').evaluate(e=>getComputedStyle(e).animationPlayState)!=='paused')throw new Error('Disc did not pause');
+            await page.locator('.disc-player').click();
+            console.log('PASS: audio plays, track change updates artwork, disc spins and pauses');
             console.log('PASS: mobile UI, WebGL world, and walk button');
             const phase = async (ms, expected) => {
               await page.evaluate(t=>{window.__walkTestNow=t;},started+ms);
@@ -115,6 +140,10 @@ jobs:
             await state(539000,'[data-portal="end"][data-portal-phase="approach"]');
             await state(544000,'[data-portal="end"][data-portal-phase="crossing"]');
             await state(550000,'[data-biome="end"][data-portal-phase="exit"][data-weather="clear"]');
+            await state(544000,'[data-portal-shape="floor"][data-end-absorb="true"][data-hero-height="0"]');
+            await state(500000,'[data-dimension-mobs~="blaze"][data-dimension-mobs~="ghast"]');
+            await state(570000,'[data-dimension-mobs~="dragon"]');
+            console.log('PASS: horizontal End portal, visual absorption at fixed elevation and dimension-specific mob models');
             console.log('PASS: rain, thunder, snow, Nether and End portal traversal and synchronized ice frontier');
             console.log('PASS: worker absent before minute one, chops, builds, leaves and returns next minute');
           } finally { await browser.close(); }
