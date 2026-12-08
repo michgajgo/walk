@@ -14,6 +14,7 @@ const colors: Record<Tile, [number, number, number, number]> = {
   sheepFace: [163, 141, 117, 19], hoof: [91, 77, 64, 14], npcShirt: [186, 81, 44, 24], steel: [126, 179, 166, 25],
   pig: [222, 142, 145, 22], pigFace: [225, 147, 151, 20], horse: [142, 93, 56, 32], horseFace: [147, 99, 65, 28],
   creeper: [95, 154, 59, 62], creeperFace: [99, 155, 64, 60], spider: [57, 46, 43, 39], spiderFace: [63, 51, 47, 34], skeletonFace: [214, 213, 200, 15],
+  cactus:[69,125,47,23], redSand:[177,99,49,27], coalOre:[124,125,119,24], ironOre:[124,125,119,24], planks:[165,124,72,18], moss:[75,119,48,32],
 };
 
 export function worldTiles() {
@@ -38,6 +39,11 @@ export function worldTiles() {
         const line = (noise(Math.floor(px / 2) + 2, 9, 48) - .5) * 47;
         color = rgb(r + d + line, g + d + line * .72, b + d + line * .55);
       }
+      if (tile === "coalOre" || tile === "ironOre") {
+        if (cluster > .72 && f > .25) color = tile === "coalOre" ? "#343438" : "#b58a70";
+      }
+      if (tile === "planks" && (py % 5 === 0 || (px + Math.floor(py/5)*7)%15===0)) color = "#795633";
+      if (tile === "cactus" && px % 4 === 0) color = "#42713a";
       if (tile === "ice" && ((px + py * 2) % 17 < 2 && cluster > .52 || f > .96)) color = rgb(177 + d, 209 + d, 233 + d);
       if (tile === "water" && ((py === 3 || py === 11) && cluster > .42 || (py === 7 && px > 5 && px < 12))) color = rgb(76 + d, 146 + d, 193 + d);
       if (tile === "leaves" || tile === "pine") {
