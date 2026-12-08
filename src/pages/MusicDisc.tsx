@@ -6,6 +6,18 @@ const tracks = [
   { id: 'dragon-fish', title: 'Dragon Fish', artist: 'C418' },
   { id: 'in-this-shirt', title: 'In This Shirt', artist: 'The Irrepressibles · instrumental slowed' },
 ];
+// Original track-specific pixel-art labels used only when the MP3 has no cover.
+const labelArt:Record<string,[string,string,string]> = {
+  'shuniji':['#1a4f76','#8ddbd7','#f7dc9a'],
+  'axolotl':['#16485d','#e5a0be','#efc7a5'],
+  'dragon-fish':['#101e39','#53b4b3','#d0ce76'],
+  'in-this-shirt':['#34263b','#c2b1ad','#f5eadc'],
+};
+function fallbackCover(id:string) {
+  const [bg,a,b]=labelArt[id];
+  const shapes=id==='axolotl'?'<path d="M22 31h20v16H22z M16 26h6v8h-6z M42 26h6v8h-6z M12 34h10v6H12z M42 34h10v6H42z" fill="'+a+'"/><path d="M27 36h3v3h-3z M35 36h3v3h-3z" fill="'+bg+'"/>':id==='dragon-fish'?'<path d="M13 34l14-12h19l-8 12 8 12H27z" fill="'+a+'"/><path d="M13 34L5 21v26z" fill="'+b+'"/><rect x="34" y="29" width="4" height="4" fill="'+bg+'"/>':id==='shuniji'?'<path d="M0 44L18 17l12 20 9-13 25 31v9H0z" fill="'+a+'"/><circle cx="46" cy="15" r="8" fill="'+b+'"/>':'<path d="M11 15l13-5 8 7 8-7 13 5 9 16-11 7-6-9v29H19V29l-6 9-11-7z" fill="'+a+'"/><path d="M27 14l5 7 5-7" fill="none" stroke="'+b+'" stroke-width="2"/>';
+  return 'data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" fill="'+bg+'"/>'+shapes+'</svg>');
+}
 function shuffle(last = -1) {
   const order = tracks.map((_, index) => index);
   for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
@@ -107,7 +119,9 @@ export default memo(function MusicDisc({ start }: { start: RefObject<(() => void
     <audio ref={audio} preload="none" onPlaying={() => setPlaying(true)} onPause={() => setPlaying(false)} onEnded={advance} onError={() => {setPlaying(false);setError(true);}} />
     <button className="disc-player" type="button" data-playing={playing} title={playing ? '음악 일시정지' : '음악 재생'} aria-label={`${playing ? '음악 일시정지' : '음악 재생'}: ${track.title}`} onClick={() => { touched.current = true; if (audio.current?.paused) play(); else audio.current?.pause(); }}>
       <span className="song"><strong>{track.title}</strong><small>{error ? '음원을 추가하거나 다시 재생' : track.artist}</small></span>
-      <span className="vinyl" />
+      <span className="vinyl" data-track={track.id}>
+        <img key={track.id} alt="" draggable={false} src={`${import.meta.env.BASE_URL}music/${track.id}.jpg`} onError={e=>{const img=e.currentTarget;if(!img.src.startsWith('data:'))img.src=fallbackCover(track.id);}} />
+      </span>
     </button>
     <input ref={input} type="file" accept=".mp3,audio/mpeg" multiple hidden onChange={e => {void importFiles(e.currentTarget.files); e.currentTarget.value = '';}} />
     {hostedCount !== 4 && count !== 4 && <div style={{position:'absolute',left:12,top:12,zIndex:3,maxWidth:'46%'}}>
