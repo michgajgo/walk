@@ -91,6 +91,17 @@ jobs:
             await phase(100000,'done');
             await page.locator('.world-canvas[data-biome="plains"][data-cave="outside"]').waitFor({timeout:30000});
             console.log('PASS: cave entry and exit, biome transition, mining and mob encounter');
+            for(const [ms,region] of [[430000,'ocean'],[500000,'nether'],[570000,'end'],[620000,'forest']]){
+              await page.evaluate(t=>{window.__walkTestNow=t;},started+ms);
+              const selector='.world-canvas[data-biome="'+region+'"][data-hero-height="0"][data-ice-width="3"][data-ice-ready="true"][data-ice-continuous="true"]';
+              await page.locator(selector).waitFor({timeout:30000});
+              for(let offset=1000;offset<=3000;offset+=1000){
+                await page.evaluate(t=>{window.__walkTestNow=t;},started+ms+offset);
+                await page.waitForTimeout(180);
+                await page.locator(selector).waitFor({timeout:30000});
+              }
+              console.log('PASS: continuous three-wide ice and fixed player elevation in '+region);
+            }
             console.log('PASS: worker absent before minute one, chops, builds, leaves and returns next minute');
           } finally { await browser.close(); }
           JS
