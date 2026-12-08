@@ -1,0 +1,89 @@
+import { Group, Mesh } from 'three';
+import { actor } from './actors';
+import { terrainHeight, workerSite, type Tile } from './terrain';
+import type { WorldTiles } from './tiles';
+
+export const WORKER_INTERVAL = 60;
+const WORK_DURATION = 14;
+const clamp = (n:number)=>Math.max(0,Math.min(1,n));
+const mix = (a:number,b:number,p:number)=>a+(b-a)*clamp(p);
+
+export function workerPhase(t:number) {
+  const minute = Math.floor(t/WORKER_INTERVAL);
+  const age = t-minute*WORKER_INTERVAL;
+  return {minute,age,active:minute>=1 && age<WORK_DURATION};
+}
+
+export function workerField(group:Group,tiles:WorldTiles) {
+  const site = new Group();
+  const worker = actor(tiles,'traveler');
+  worker.root.name = 'AI worker';
+  group.add(site,worker.root);
+  worker.root.visible=false;
+  let current=0, location=workerSite(1);
+  const logs:Mesh[] = [], leaves:Mesh[] = [], placed:Mesh[] = [], particles:Mesh[] = [];
+  function block(tile:Tile,x:number,y:number,z:number,sx=1,sy=1,sz=1) {
+    const mesh = new Mesh(tiles.block(tile),tiles.material);
+    mesh.position.set(x,y,z); mesh.scale.set(sx,sy,sz); site.add(mesh); return mesh;
+  }
+  function setup(minute:number) {
+    current=minute; site.clear();
+    logs.length=leaves.length=placed.length=particles.length=0;
+    location=workerSite(minute);
+    const {x,y,z}=location;
+    for(let i=0;i<3;i++) logs.push(block('bark',x,y+i+.5,z,.78,1,.78));
+    for(let h=2;h<=4;h++) {
+      const r=h===4?1:2;
+      for(let dx=-r;dx<=r;dx++) for(let dz=-r;dz<=r;dz++){
+        if(Math.abs(dx)===r && Math.abs(dz)===r)continue;
+        if(dx===0 && dz===0 && h<3)continue;
+        if(Math.abs(z+dz)<2)continue;
+        leaves.push(block('leaves',x+dx,y+h+.5,z+dz));
+      }
+    }
+    for(let i=0;i<3;i++){
+      const bx=x+2+i%2,bz=z;
+      placed.push(block('bark',bx,terrainHeight(bx,bz)+.5+(i===2?1:0),bz));
+      particles.push(block('rings',x,y+1,z,.25,.25,.25));
+    }
+  }
+  function floor(x:number,z:number) {
+    const i=Math.floor(x);return mix(terrainHeight(i,z),terrainHeight(i+1,z),x-i);
+  }
+  return function updateWorker(t:number,reduced:boolean) {
+    const {minute,age,active}=workerPhase(t);
+    // Prepare the environment before arrival, but never spawn the person before the minute mark.
+    const prepared=Math.max(1,Math.floor((t+8)/WORKER_INTERVAL));
+    if(prepared!==current)setup(prepared);
+    if(current!==minute || minute===0){
+      worker.root.visible=false;
+      logs.forEach(m=>m.visible=true); leaves.forEach(m=>m.visible=true);
+      placed.forEach(m=>m.visible=false); particles.forEach(m=>m.visible=false);
+      return 'waiting';
+    }
+    const {x,y,z}=location;
+    const chopped=Math.min(3,Math.max(0,Math.floor((age-1.5)/1.25)));
+    const built=Math.min(chopped,Math.min(3,Math.max(0,Math.floor((age-8)/.9)+1)));
+    logs.forEach((m,i)=>m.visible=i>=chopped);
+    leaves.forEach((m,i)=>m.visible=chopped<3 || age<5.6+i*.035);
+    placed.forEach((m,i)=>m.visible=i<built);
+    particles.forEach((m,i)=>{
+      const p=age-(1.5+(i+1)*1.25);
+      m.visible=!reduced && p>=0 && p<.45;
+      if(m.visible)m.position.set(mix(x,x-1.05,p/.45),mix(y+i+.5,y+1.1,p/.45),z);
+    });
+    worker.root.visible=active;
+    if(!active)return 'done';
+    let px=x-2.6, direction=0, walking=false, work:'chop'|'carry'|'place'|null=null;
+    let phase='approach';
+    if(age<1.5){px=mix(x-2.6,x-1.05,age/1.5);walking=true;}
+    else if(age<5.5){px=x-1.05;work='chop';phase='chop';}
+    else if(age<8){px=mix(x-1.05,x+1.1,(age-5.5)/2.5);walking=true;work='carry';phase='carry';}
+    else if(age<10.8){px=x+1.1;work='place';phase='build';}
+    else {px=mix(x+1.1,x+4.8,(age-10.8)/3.2);walking=true;direction=0;phase='explore';}
+    worker.root.position.set(px,floor(px,z),z);
+    worker.root.rotation.y=direction;
+    worker.pose(t*6.5,walking&&!reduced,0,false,work);
+    return phase;
+  };
+}
