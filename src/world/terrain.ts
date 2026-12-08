@@ -38,6 +38,20 @@ export function terrainHeight(x: number, z: number) {
   return z > 0 && z <= 3 ? Math.min(height, path + z - 1) : height;
 }
 
+// Choose a real, reasonably level worksite off the ice lane for each one-minute encounter.
+export function workerSite(minute: number) {
+  const origin = Math.round(minute * 60 * 1.295) + 5;
+  let best = { x: origin, z: -4, score: Infinity };
+  for (const dx of [0,1,-1,2,-2]) for (const z of [-4,-5,-3,-6,4,5,3,6]) {
+    const x = origin + dx, h = terrainHeight(x,z);
+    if (h < -1) continue;
+    let score = Math.abs(dx)*.3 + Math.abs(Math.abs(z)-4)*.4 + (z>0?1.4:0) + Math.abs(h)*.4;
+    for(let i=-3;i<=3;i++) score += Math.abs(terrainHeight(x+i,z)-h)*3;
+    if(score < best.score) best = {x,z,score};
+  }
+  return {x:best.x,z:best.z,y:terrainHeight(best.x,best.z)};
+}
+
 export function surface(x: number, z: number, height: number): Tile {
   if (height < -1) return "sand";
   if (height === -1) return "sand";
@@ -65,6 +79,9 @@ function tree(place: Place, x: number, y: number, z: number, spruce: boolean) {
 }
 
 export function fillTerrain(anchor: number, place: Place) {
+  const firstMinute = Math.max(1, Math.floor((anchor-55)/(60*1.295)));
+  const lastMinute = Math.ceil((anchor+60)/(60*1.295));
+  const sites = Array.from({length: Math.max(0,lastMinute-firstMinute+1)},(_,i)=>workerSite(firstMinute+i));
   for (let x = anchor - 48; x <= anchor + 52; x++) for (let z = -38; z <= 38; z++) {
     const h = terrainHeight(x, z), top = surface(x, z, h);
     const inCorridor = Math.abs(z) <= PATH_HALF_WIDTH;
@@ -80,6 +97,8 @@ export function fillTerrain(anchor: number, place: Place) {
     if (h < -1 && !inCorridor) place("water", x, -1.11, z, 1, .08, 1, tint);
     if (top !== "grass" || Math.abs(z) < 2) continue;
 
+    // Reserve the NPC work area, not the surrounding landscape.
+    if (sites.some(site => Math.abs(x-site.x)<=5 && Math.abs(z-site.z)<=3)) continue;
     const fixed = trees.find(([tx, tz]) => x === tx && z === tz);
     if (fixed || ((x < -19 || x > 21 || Math.abs(z) >= 13) && (z < -3 || z >= 8) && noise(x, z, 4) > .994)) {
       tree(place, x, h, z, fixed ? Boolean(fixed[2]) : noise(x, z, 49) > .65);
