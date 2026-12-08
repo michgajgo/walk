@@ -9,6 +9,7 @@ import { SNEAK_SPEED, mobField } from "./mobs";
 import { ICE_LOOKAHEAD, ICE_TRAIL, PATH_HALF_WIDTH, LIFT_DURATION, liftAt } from "./lift";
 import { fillTerrain, noise, pathHeight, pathY, type Tile } from "./terrain";
 import { worldTiles } from "./tiles";
+import { workerField } from "./workers";
 
 export type ReadFrame = () => { elapsed: number; running: boolean };
 
@@ -43,6 +44,9 @@ export function mountWorld(host: HTMLDivElement, readFrame: ReadFrame) {
   const wildlife = new Group();
   scene.add(hero.root, wildlife);
   const updateMobs = mobField(wildlife, tiles);
+  const workers = new Group();
+  scene.add(workers);
+  const updateWorker = workerField(workers, tiles);
 
   const terrain = new Group(), lane = new Group();
   scene.add(terrain, lane);
@@ -163,6 +167,7 @@ export function mountWorld(host: HTMLDivElement, readFrame: ReadFrame) {
     if (anchor !== terrainAnchor) { terrainAnchor = anchor; loadTerrain(anchor); }
     updateLane(focus, stepX, reduced);
     updateMobs(t, running, reduced);
+    host.dataset.workerPhase = updateWorker(t,reduced);
 
     const sy = pathY(focus);
     hero.root.position.set(focus, sy, 0);
