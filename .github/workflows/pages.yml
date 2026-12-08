@@ -83,7 +83,14 @@ jobs:
             await phase(63500,'chop');
             await phase(69000,'build');
             await phase(76000,'done');
-            await phase(123500,'chop');
+            await phase(123500,'mine');
+            await phase(183500,'hunt');
+            await phase(243500,'hunt');
+            await phase(40000,'waiting');
+            await page.locator('.world-canvas[data-cave="inside"]').waitFor({timeout:30000});
+            await phase(100000,'done');
+            await page.locator('.world-canvas[data-biome="plains"][data-cave="outside"]').waitFor({timeout:30000});
+            console.log('PASS: cave entry and exit, biome transition, mining and mob encounter');
             console.log('PASS: worker absent before minute one, chops, builds, leaves and returns next minute');
           } finally { await browser.close(); }
           JS
